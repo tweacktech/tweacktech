@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../AuthContext';
 import ThemeToggle from '../ThemeToggle';
+import NotificationBell from '../NotificationBell';
 
 const items = [
   { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true, permission: null },
@@ -293,6 +294,7 @@ const AdminLayout = () => {
           </div>
 
           <div className="ml-auto flex items-center gap-2">
+            <NotificationBell />
             <ThemeToggle compact />
             {user?.avatar ? (
               <img src={normalizeImageUrl(user.avatar)} alt="" className="h-8 w-8 rounded-lg object-cover" />

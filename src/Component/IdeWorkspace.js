@@ -107,6 +107,8 @@ const IdeWorkspace = () => {
   const [newName, setNewName] = useState('');
   const [nameTouched, setNameTouched] = useState(false);
   const [tab, setTab] = useState('console');
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [resultsOpen, setResultsOpen] = useState(true);
   const editorRef = useRef(null);
   const outputRef = useRef(null);
   const previewToken = useRef(Math.random().toString(36).slice(2));
@@ -335,6 +337,92 @@ const IdeWorkspace = () => {
     [active.code],
   );
 
+  // Shared file explorer: desktop sidebar and a phone drawer use the same UI.
+  const explorer = (
+    <>
+      <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Files</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={openNewFile}
+            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            aria-label="New file"
+          >
+            <Plus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setFilesOpen(false)}
+            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white sm:hidden"
+            aria-label="Close files"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <div className="min-h-0 flex-1 overflow-auto py-1">
+        {files.map((file) => (
+          <div
+            key={file.id}
+            className={`group flex items-center gap-2 px-3 py-1.5 text-xs ${
+              file.id === activeId ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-800/50'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setWorkspace((prev) => ({ ...prev, activeId: file.id }));
+                setFilesOpen(false);
+              }}
+              onDoubleClick={() => setRenaming(file.id)}
+              className="flex min-w-0 flex-1 items-center gap-2 text-left"
+              title="Double-click to rename"
+            >
+              <FileCode2 className="h-3.5 w-3.5 shrink-0 text-red-400" />
+              {renaming === file.id ? (
+                <input
+                  autoFocus
+                  defaultValue={file.name}
+                  onBlur={(event) => {
+                    const name = event.target.value.trim().replace(/[\\/]/g, '');
+                    if (name) renameFile(file.id, name);
+                    setRenaming(null);
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') event.target.blur();
+                    if (event.key === 'Escape') setRenaming(null);
+                  }}
+                  className="w-full min-w-0 rounded border border-slate-600 bg-slate-950 px-1 text-xs text-white outline-none"
+                  aria-label="File name"
+                />
+              ) : (
+                <span className="truncate">{file.name}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => closeFile(file.id)}
+              className="shrink-0 text-slate-500 transition hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100"
+              aria-label={`Close ${file.name}`}
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-slate-800 p-2">
+        <button
+          type="button"
+          onClick={resetWorkspace}
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 px-2 py-1.5 text-[11px] text-slate-400 hover:text-white"
+        >
+          <RotateCcw className="h-3.5 w-3.5" /> Reset workspace
+        </button>
+      </div>
+    </>
+  );
+
   if (!active) return null;
 
   return (
@@ -358,79 +446,29 @@ const IdeWorkspace = () => {
       <div className="flex min-h-0 flex-1">
         {/* File explorer */}
         <aside className="hidden w-52 shrink-0 flex-col border-r border-slate-800 bg-slate-900/60 sm:flex">
-          <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Files</span>
-            <button
-              type="button"
-              onClick={openNewFile}
-              className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
-              aria-label="New file"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-auto py-1">
-            {files.map((file) => (
-              <div
-                key={file.id}
-                className={`group flex items-center gap-2 px-3 py-1.5 text-xs ${
-                  file.id === activeId ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-800/50'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setWorkspace((prev) => ({ ...prev, activeId: file.id }))}
-                  onDoubleClick={() => setRenaming(file.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                  title="Double-click to rename"
-                >
-                  <FileCode2 className="h-3.5 w-3.5 shrink-0 text-red-400" />
-                  {renaming === file.id ? (
-                    <input
-                      autoFocus
-                      defaultValue={file.name}
-                      onBlur={(event) => {
-                        const name = event.target.value.trim().replace(/[\\/]/g, '');
-                        if (name) renameFile(file.id, name);
-                        setRenaming(null);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter') event.target.blur();
-                        if (event.key === 'Escape') setRenaming(null);
-                      }}
-                      className="w-full rounded border border-slate-600 bg-slate-950 px-1 text-xs text-white outline-none"
-                      aria-label="File name"
-                    />
-                  ) : (
-                    <span className="truncate">{file.name}</span>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => closeFile(file.id)}
-                  className="opacity-0 transition group-hover:opacity-100 hover:text-red-400"
-                  aria-label={`Close ${file.name}`}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            ))}
-          </div>
-          <div className="border-t border-slate-800 p-2">
-            <button
-              type="button"
-              onClick={resetWorkspace}
-              className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 px-2 py-1.5 text-[11px] text-slate-400 hover:text-white"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset workspace
-            </button>
-          </div>
+          {explorer}
         </aside>
+
+        {filesOpen && (
+          <div
+            className="fixed inset-0 z-[110] flex bg-slate-950/80 sm:hidden"
+            onClick={() => setFilesOpen(false)}
+            role="dialog"
+            aria-label="Files"
+          >
+            <aside
+              onClick={(event) => event.stopPropagation()}
+              className="flex h-full w-[min(18rem,85vw)] flex-col border-r border-slate-700 bg-slate-900 shadow-2xl"
+            >
+              {explorer}
+            </aside>
+          </div>
+        )}
 
         {/* Editor and results */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Tabs */}
-          <div className="flex flex-none items-center gap-1 overflow-x-auto border-b border-slate-800 bg-slate-900/40 px-2 py-1.5">
+          <div className="flex flex-none items-center gap-1 overflow-x-auto border-b border-slate-800 bg-slate-900/40 px-2 py-1.5 no-scrollbar">
             {files.map((file) => (
               <div
                 key={file.id}
@@ -495,6 +533,13 @@ const IdeWorkspace = () => {
             </button>
             <button
               type="button"
+              onClick={() => setFilesOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 sm:hidden"
+            >
+              <FileCode2 className="h-3.5 w-3.5" /> Files
+            </button>
+            <button
+              type="button"
               onClick={openNewFile}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 sm:hidden"
             >
@@ -518,8 +563,8 @@ const IdeWorkspace = () => {
           </div>
 
           {/* Editor */}
-          <div className="relative flex min-h-0 flex-1 overflow-auto bg-[#0b1020] font-mono text-[13px] leading-6">
-            <div className="sticky left-0 z-10 select-none border-r border-slate-800 bg-[#0b1020] px-3 py-3 text-right text-slate-600">
+          <div className="relative flex min-h-[140px] flex-1 overflow-auto bg-[#0b1020] font-mono text-[13px] leading-6">
+            <div className="sticky left-0 z-10 select-none border-r border-slate-800 bg-[#0b1020] px-2 py-3 text-right text-slate-600 sm:px-3">
               {lineNumbers.map((number) => (
                 <div
                   key={number}
@@ -548,14 +593,24 @@ const IdeWorkspace = () => {
               onKeyUp={updateCursor}
               spellCheck={false}
               aria-label="Code editor"
-              className="min-h-full flex-1 resize-none bg-transparent px-4 py-3 text-slate-100 outline-none"
+              className="min-h-full flex-1 resize-none bg-transparent px-3 py-3 text-slate-100 outline-none sm:px-4"
             />
           </div>
 
           {/* Results */}
-          <div className="flex h-[34%] min-h-[180px] flex-none border-t border-slate-800 bg-slate-950">
+          {!resultsOpen ? (
+            <button
+              type="button"
+              onClick={() => setResultsOpen(true)}
+              className="flex-none border-t border-slate-800 bg-slate-950 px-3 py-2 text-left text-xs font-semibold text-slate-400"
+            >
+              Show output & problems
+              {diagnostics.length ? ` (${diagnostics.length})` : ''} ▴
+            </button>
+          ) : (
+          <div className="flex h-[clamp(140px,28vh,34%)] min-h-[140px] flex-none flex-col overflow-y-auto border-t border-slate-800 bg-slate-950 sm:min-h-[180px] sm:flex-row sm:overflow-hidden">
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex flex-none items-center gap-3 border-b border-slate-800 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <div className="flex flex-none items-center gap-2 overflow-x-auto border-b border-slate-800 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 no-scrollbar sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setTab('console')}
@@ -569,6 +624,14 @@ const IdeWorkspace = () => {
                   className={tab === 'problems' ? 'text-red-400' : 'hover:text-slate-300'}
                 >
                   Problems {diagnostics.length ? `(${diagnostics.length})` : ''}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResultsOpen(false)}
+                  className="ml-auto shrink-0 text-[10px] normal-case tracking-normal text-slate-500 hover:text-white"
+                  aria-label="Collapse output"
+                >
+                  Hide ▾
                 </button>
               </div>
               <div ref={outputRef} className="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs leading-6">
@@ -623,18 +686,20 @@ const IdeWorkspace = () => {
             </div>
 
             {preview && (
-              <div className="flex w-1/2 min-w-0 flex-col border-l border-slate-800">
+              <div className="flex w-full shrink-0 min-w-0 flex-col border-t border-slate-800 sm:w-1/2 sm:border-l sm:border-t-0">
                 <div className="flex-none border-b border-slate-800 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
                   Preview
                 </div>
                 {language.id === 'html' ? (
-                  <iframe
-                    key={previewToken.current}
-                    title="HTML preview"
-                    srcDoc={preview}
-                    sandbox="allow-scripts allow-modals"
-                    className="min-h-0 flex-1 bg-white"
-                  />
+                  <div className="min-h-0 flex-1 overflow-auto">
+                    <iframe
+                      key={previewToken.current}
+                      title="HTML preview"
+                      srcDoc={preview}
+                      sandbox="allow-scripts allow-modals"
+                      className="h-full min-h-[200px] w-full min-w-[600px] bg-white"
+                    />
+                  </div>
                 ) : (
                   <div
                     className="prose prose-slate prose-invert min-h-0 flex-1 overflow-auto text-xs"
@@ -644,12 +709,17 @@ const IdeWorkspace = () => {
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
 
       {/* Status bar */}
       <div className="flex flex-none items-center gap-4 border-t border-slate-800 bg-slate-950 px-3 py-1 text-[11px] text-slate-500">
-        <span className={running ? 'text-amber-400' : diagnostics.length ? 'text-red-400' : 'text-emerald-400'}>
+        <span
+          className={`min-w-0 truncate ${
+            running ? 'text-amber-400' : diagnostics.length ? 'text-red-400' : 'text-emerald-400'
+          }`}
+        >
           ● {status}
         </span>
         <span className="hidden sm:inline">{language.label}</span>
@@ -660,7 +730,8 @@ const IdeWorkspace = () => {
           {language.mode === 'remote' ? 'Free remote runner' : 'Runs in your browser'}
         </span>
         <span className="ml-auto hidden sm:inline">Autosaved locally</span>
-        <span className="text-slate-600">Reload blocked · use Exit IDE</span>
+        <span className="hidden text-slate-600 sm:inline">Reload blocked · use Exit IDE</span>
+        <span className="text-slate-600 sm:hidden">Exit IDE to reload</span>
       </div>
 
       {/* New-file dialog. A centered popup is used instead of a dropdown
@@ -754,7 +825,7 @@ const IdeWorkspace = () => {
               })}
             </div>
 
-            <div className="flex flex-none justify-end gap-2 border-t border-slate-800 px-4 py-3">
+            <div className="flex flex-none flex-wrap justify-end gap-2 border-t border-slate-800 px-4 py-3">
               <button
                 type="button"
                 onClick={() => setNewFileOpen(false)}
@@ -765,7 +836,7 @@ const IdeWorkspace = () => {
               <button
                 type="button"
                 onClick={() => addFile(newLanguage, newName)}
-                className="rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
+                className="min-w-0 truncate rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
               >
                 Create {newName || nextFileName(files, newLanguage)}
               </button>

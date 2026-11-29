@@ -42,6 +42,7 @@ const ContactPage = lazy(() => import("./Pages/ContactPage"));
 const FAQPage = lazy(() => import("./Pages/FAQPage"));
 const SpeedTypingTest = lazy(() => import("./Pages/SpeedTypingTest"));
 const IdePage = lazy(() => import("./Pages/IdePage"));
+const Notifications = lazy(() => import("./Pages/Notifications"));
 const ProfilePage = lazy(() => import("./Pages/ProfilePage"));
 const Messages = lazy(() => import("./Pages/Messages"));
 const CalendarPage = lazy(() => import("./Pages/Calendar"));
@@ -256,6 +257,7 @@ function AppRoutes() {
             <Route path="/profile" element={<RequireAuth><ProfilePage /></RequireAuth>} />
             <Route path="/messages" element={<RequireAuth><Messages /></RequireAuth>} />
             <Route path="/calendar" element={<RequireAuth><CalendarPage /></RequireAuth>} />
+            <Route path="/notifications" element={<RequireAuth><Notifications /></RequireAuth>} />
             <Route path="/payments" element={<RequireAuth><Payments /></RequireAuth>} />
             <Route path="/payments/callback" element={<RequireAuth><PaymentCallback /></RequireAuth>} />
 

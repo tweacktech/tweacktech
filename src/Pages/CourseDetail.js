@@ -52,7 +52,7 @@ const typeLabel = (type) => {
 const CourseDetail = () => {
   const { courseId } = useParams();
   const { api, user, isAuthenticated } = useAuth();
-  const { selected, setCurrency, currencies, convert, formatIn } = useCurrency();
+  const { selected, currencies, convert, formatIn } = useCurrency();
   const navigate = useNavigate();
 
   const [course, setCourse] = useState(null);
@@ -271,7 +271,6 @@ const CourseDetail = () => {
       setPaymentData(data);
       setBankAccounts(data.bankAccounts || []);
       setExistingPayment(data.payment);
-      setCurrency(paymentCurrency);
     } catch (err) {
       setPaymentError(getErrorMessage(err, 'Unable to start the bank transfer.'));
     } finally {

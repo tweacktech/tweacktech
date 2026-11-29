@@ -7,6 +7,7 @@ import React, {
   useState,
 } from 'react';
 import { useAuth } from './AuthContext';
+import { detectCountryCurrency } from './lib/currency';
 
 const CurrencyContext = createContext(null);
 
@@ -26,16 +27,12 @@ const FALLBACK_META = {
   EUR: { code: 'EUR', name: 'Euro', symbol: '€' },
 };
 
-const STORAGE_KEY = 'tweacktech-currency';
-
 const unwrap = (res) => (res?.data && res.data.data !== undefined ? res.data.data : res?.data);
 
 export const CurrencyProvider = ({ children }) => {
   const { api } = useAuth();
   const [currencies, setCurrencies] = useState([]);
-  const [selected, setSelected] = useState(
-    () => localStorage.getItem(STORAGE_KEY) || 'NGN',
-  );
+  const [selected, setSelected] = useState(detectCountryCurrency);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -54,10 +51,7 @@ export const CurrencyProvider = ({ children }) => {
     };
   }, [api]);
 
-  const changeCurrency = useCallback((code) => {
-    setSelected(code);
-    localStorage.setItem(STORAGE_KEY, code);
-  }, []);
+  const changeCurrency = useCallback((code) => setSelected(code), []);
 
   const rates = useMemo(() => {
     const map = { ...FALLBACK_RATES };

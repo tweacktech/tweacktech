@@ -5,6 +5,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
   BadgeCheck,
+  Bell,
   BookOpen,
   Briefcase,
   CalendarDays,
@@ -22,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../AuthContext';
-import { useCurrency } from '../CurrencyContext';
+import NotificationBell from './NotificationBell';
 import ThemeToggle from './ThemeToggle';
 
 const navLinks = [
@@ -35,7 +36,6 @@ const navLinks = [
 
 const Navbar = () => {
   const { user, logout, isAuthenticated, isManagement } = useAuth();
-  const { currencies, selected, setCurrency } = useCurrency();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
   const [unread, setUnread] = useState(0);
@@ -152,19 +152,7 @@ const Navbar = () => {
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <select
-              value={selected}
-              onChange={(event) => setCurrency(event.target.value)}
-              className="hidden h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-600 focus:outline-none focus:ring-2 focus:ring-red-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 sm:block"
-              aria-label="Display currency"
-              title="Display prices in"
-            >
-              {currencies.map((currency) => (
-                <option key={currency.code} value={currency.code}>
-                  {currency.code}
-                </option>
-              ))}
-            </select>
+            <NotificationBell />
             <ThemeToggle compact />
 
             {isAuthenticated ? (
@@ -342,6 +330,9 @@ const Navbar = () => {
                   </Link>
                   <Link to="/calendar" className="btn-secondary w-full">
                     <CalendarDays className="h-4 w-4" /> Calendar
+                  </Link>
+                  <Link to="/notifications" className="btn-secondary w-full">
+                    <Bell className="h-4 w-4" /> Notifications
                   </Link>
                   <Link to="/payments" className="btn-secondary w-full">
                     <CreditCard className="h-4 w-4" /> Payments

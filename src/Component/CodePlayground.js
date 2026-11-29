@@ -397,7 +397,7 @@ const CodePlayground = ({
   }
 
   const panel = (
-      <div className={`flex w-full flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl ${embedded ? 'h-full' : 'max-h-[92vh] max-w-6xl'}`}>
+      <div className={`flex w-full flex-col overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl ${embedded ? 'h-full' : 'max-h-[92dvh] max-w-6xl'}`}>
         {/* Header */}
         <div className="flex flex-wrap items-center gap-3 border-b border-slate-700 bg-slate-950 px-4 py-3">
           <span className="grid h-9 w-9 place-items-center rounded-xl bg-red-600 text-white">
@@ -481,7 +481,7 @@ const CodePlayground = ({
 
         {/* Editor + output */}
         <div className={`grid min-h-0 flex-1 gap-0 overflow-hidden ${docMode ? 'grid-cols-1' : 'grid-cols-1 lg:grid-cols-2'}`}>
-          <div className="flex min-h-[320px] flex-col border-b border-slate-700 lg:border-b-0 lg:border-r">
+          <div className="flex min-h-[220px] flex-col border-b border-slate-700 sm:min-h-[320px] lg:border-b-0 lg:border-r">
             <div className="flex items-center justify-between bg-slate-950 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <span>Editor</span>
               <span className="inline-flex items-center gap-1"><Maximize2 className="h-3 w-3" /> {label}</span>
@@ -500,7 +500,7 @@ const CodePlayground = ({
             </div>
           </div>
 
-          <div className="flex min-h-[260px] flex-col">
+          <div className="flex min-h-[200px] flex-col sm:min-h-[260px]">
             <div className="flex items-center justify-between bg-slate-950 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               <span>{docMode ? 'Rendered preview' : 'Console output'}</span>
               <button type="button" onClick={() => setLines([])} className="hover:text-slate-300">Clear</button>
@@ -511,7 +511,7 @@ const CodePlayground = ({
                   title="HTML/CSS preview"
                   srcDoc={docSrc}
                   sandbox="allow-scripts allow-modals"
-                  className="h-full min-h-[240px] w-full rounded-lg border border-slate-700 bg-white"
+                  className="h-full min-h-[200px] w-full rounded-lg border border-slate-700 bg-white sm:min-h-[240px]"
                 />
               ) : (
                 <>

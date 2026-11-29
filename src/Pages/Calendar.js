@@ -74,6 +74,15 @@ const formatDateTime = (value) =>
     minute: '2-digit',
   });
 
+const formatCompact = (value) =>
+  new Date(value).toLocaleString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
 const CalendarPage = () => {
   const { api } = useAuth();
   const [events, setEvents] = useState([]);
@@ -190,7 +199,7 @@ const CalendarPage = () => {
   return (
     <div className="min-h-screen bg-slate-50 transition-colors dark:bg-slate-950">
       <Navbar />
-      <div className="container-page py-8">
+      <div className="container-page py-5 sm:py-8">
         <Breadcrumbs items={[{ label: 'Dashboard', to: '/dashboard' }, { label: 'Calendar' }]} className="mb-5" />
 
 
@@ -224,7 +233,7 @@ const CalendarPage = () => {
 
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <section className="card overflow-hidden lg:col-span-2">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -234,7 +243,7 @@ const CalendarPage = () => {
                 >
                   <ChevronLeft className="h-5 w-5" />
                 </button>
-                <h2 className="min-w-[160px] text-center text-lg font-bold text-slate-900 dark:text-white">
+                <h2 className="min-w-[110px] truncate text-center text-base font-bold text-slate-900 dark:text-white sm:min-w-[160px] sm:text-lg">
                   {MONTHS[cursor.getMonth()]} {cursor.getFullYear()}
                 </h2>
                 <button
@@ -249,13 +258,14 @@ const CalendarPage = () => {
               <button
                 type="button"
                 onClick={() => setCursor(new Date())}
-                className="btn-secondary !px-3 !py-1.5 text-xs"
+                className="btn-secondary shrink-0 !px-3 !py-1.5 text-xs"
               >
                 Today
               </button>
             </div>
 
-            <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/60 text-center text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/30">
+            <div className="mt-3 overflow-x-auto pb-2 no-scrollbar">
+            <div className="grid min-w-[42rem] grid-cols-7 border-b border-slate-100 bg-slate-50/60 text-center text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/30">
               {DAYS.map((day) => (
                 <div key={day} className="py-2">
                   {day}
@@ -269,13 +279,13 @@ const CalendarPage = () => {
                 Loading schedule…
               </div>
             ) : (
-              <div className="grid grid-cols-7">
+              <div className="grid min-w-[42rem] grid-cols-7">
                 {cells.map((cell, index) => {
                   const isToday = cell.date.toDateString() === today.toDateString();
                   return (
                     <div
                       key={index}
-                      className={`min-h-[92px] border-b border-r border-slate-100 p-1.5 dark:border-slate-800 ${
+                      className={`min-h-[80px] border-b border-r border-slate-100 p-1 dark:border-slate-800 sm:min-h-[92px] sm:p-1.5 ${
                         cell.inMonth ? '' : 'bg-slate-50/60 dark:bg-slate-900/40'
                       }`}
                     >
@@ -298,7 +308,7 @@ const CalendarPage = () => {
                             key={event.id}
                             type="button"
                             onClick={() => setSelected(event)}
-                            className={`block w-full truncate rounded px-1.5 py-1 text-left text-[10px] font-medium ${eventMeta(event.type).chip}`}
+                            className={`block w-full truncate rounded px-1.5 py-1 text-left text-[11px] font-medium ${eventMeta(event.type).chip}`}
                             title={event.title}
                           >
                             {new Date(event.start).toLocaleTimeString(undefined, {
@@ -319,6 +329,7 @@ const CalendarPage = () => {
                 })}
               </div>
             )}
+            </div>
           </section>
 
           <aside className="space-y-4">
@@ -350,7 +361,7 @@ const CalendarPage = () => {
                           {event.title}
                         </span>
                         <span className="block text-[11px] text-slate-500 dark:text-slate-400">
-                          {formatDateTime(event.start)}
+                          {formatCompact(event.start)}
                         </span>
                         <span className="block truncate text-[11px] text-slate-400">
                           {event.course?.title}
@@ -397,7 +408,7 @@ const CalendarPage = () => {
                 <span className={eventMeta(selected.type).badge}>
                   {eventMeta(selected.type).label}
                 </span>
-                <h2 className="mt-2 text-xl font-bold text-slate-900 dark:text-white">
+                <h2 className="mt-2 min-w-0 break-words text-xl font-bold text-slate-900 dark:text-white">
                   {selected.title}
                 </h2>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
@@ -436,7 +447,7 @@ const CalendarPage = () => {
               )}
             </div>
 
-            <div className="modal-footer flex flex-wrap gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800 sm:px-6 sm:py-4">
+            <div className="modal-footer flex flex-col gap-2 border-t border-slate-100 px-4 py-3 dark:border-slate-800 sm:flex-row sm:flex-wrap sm:px-6 sm:py-4">
               {selected.type === 'SESSION' && selected.meetingUrl && (
                 <a
                   href={selected.meetingUrl}
