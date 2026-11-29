@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
   Award,
@@ -39,6 +39,7 @@ const formatDate = (value) => {
 
 const Dashboard = () => {
   const { user, api, isManagement } = useAuth();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('overview');
   const [courses, setCourses] = useState([]);
   const [assignments, setAssignments] = useState([]);
@@ -90,6 +91,10 @@ const Dashboard = () => {
           progress: Math.round(enrollment.progress || 0),
           status: enrollment.status,
           nextLessonId: enrollment.nextLessonId || null,
+          startAt: enrollment.startAt || null,
+          dueAt: enrollment.dueAt || null,
+          studyLocked: Boolean(enrollment.studyLocked),
+          duration: enrollment.course?.duration || '',
           lastAccessed: enrollment.lastAccessedAt
             ? formatDate(enrollment.lastAccessedAt)
             : 'Not started',
@@ -114,6 +119,17 @@ const Dashboard = () => {
       ? `/courses/${course.id}/lessons/${course.nextLessonId}`
       : `/courses/${course.id}`;
 
+  const openStat = (stat) => {
+    if (stat.tab) {
+      setActiveTab(stat.tab);
+      document
+        .getElementById('dashboard-tabs')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (stat.to) navigate(stat.to);
+  };
+
   const pendingAssignments = assignments.filter((a) => !a.submission).length;
   const gradedAssignments = assignments.filter(
     (a) => a.submission?.status === 'GRADED'
@@ -123,6 +139,11 @@ const Dashboard = () => {
     ? Math.round(courses.reduce((sum, c) => sum + c.progress, 0) / courses.length)
     : 0;
 
+  // Job access opens only after the learner has finished a course.
+  const hasCompletedCourse =
+    certificates.length > 0 ||
+    courses.some((course) => course.status === 'COMPLETED' || course.progress >= 100);
+
   const stats = useMemo(
     () => [
       {
@@ -130,33 +151,51 @@ const Dashboard = () => {
         value: courses.length,
         icon: GraduationCap,
         tone: 'bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400',
+        tab: 'courses',
       },
       {
         label: 'Pending assignments',
         value: pendingAssignments,
         icon: ClipboardList,
         tone: 'bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
+        tab: 'assignments',
       },
       {
         label: 'Certificates',
         value: certificates.length,
         icon: Award,
         tone: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
+        tab: 'certificates',
       },
-      {
-        label: 'Job applications',
-        value: applications.length,
-        icon: Briefcase,
-        tone: 'bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400',
-      },
+      ...(hasCompletedCourse
+        ? [
+            {
+              label: 'Job applications',
+              value: applications.length,
+              icon: Briefcase,
+              tone: 'bg-violet-100 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400',
+              to: '/jobs',
+              hint: 'Apply to developer roles',
+            },
+          ]
+        : []),
       {
         label: 'Attendance',
         value: `${attendance?.summary?.attendanceRate ?? 0}%`,
         icon: CheckCircle2,
         tone: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400',
+        to: '/calendar',
+        hint: 'See your class calendar',
       },
     ],
-    [courses.length, pendingAssignments, certificates.length, applications.length, attendance]
+    [
+      courses.length,
+      pendingAssignments,
+      certificates.length,
+      applications.length,
+      attendance,
+      hasCompletedCourse,
+    ]
   );
 
   const downloadCertificate = (certificate) => {
@@ -230,26 +269,50 @@ const Dashboard = () => {
         )}
 
         <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-5 stagger-children">
-          {stats.map((stat) => (
-            <div key={stat.label} className="stat-card card p-5">
+          {stats.map((stat) => {
+            const content = (
               <div className="flex items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     {stat.label}
                   </p>
                   <p className="mt-2 text-3xl font-extrabold text-slate-900 dark:text-white">
                     {stat.value}
                   </p>
+                  {stat.hint && (
+                    <p className="mt-1 truncate text-[10px] text-red-600 dark:text-red-400">
+                      {stat.hint}
+                    </p>
+                  )}
                 </div>
-                <span className={`grid h-10 w-10 place-items-center rounded-xl ${stat.tone}`}>
+                <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${stat.tone}`}>
                   <stat.icon className="h-5 w-5" />
                 </span>
               </div>
-            </div>
-          ))}
+            );
+            const classes = 'stat-card card block w-full cursor-pointer p-5 text-left';
+            return stat.to ? (
+              <Link key={stat.label} to={stat.to} className={classes}>
+                {content}
+              </Link>
+            ) : (
+              <button
+                key={stat.label}
+                type="button"
+                onClick={() => openStat(stat)}
+                className={classes}
+                aria-label={`Open ${stat.label}`}
+              >
+                {content}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="mt-8 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800 no-scrollbar">
+        <div
+          id="dashboard-tabs"
+          className="mt-8 flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-slate-800 no-scrollbar"
+        >
           {tabs.map((tab) => (
             <button
               key={tab.id}
@@ -300,13 +363,14 @@ const Dashboard = () => {
                 </div>
               ) : (
                 courses.slice(0, 4).map((course) => (
-                  <div key={course.id} className="card p-4">
-                    <div className="flex items-center gap-4">
-                      <Link
-                        to={`/courses/${course.id}`}
-                        className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800"
-                        aria-label={`Open ${course.title}`}
-                      >
+                  <Link
+                    key={course.id}
+                    to={continueHref(course)}
+                    className="card block p-4 transition hover:border-red-300 dark:hover:border-red-800"
+                    aria-label={`Continue ${course.title}`}
+                  >
+                    <div className="flex items-center gap-3 sm:gap-4">
+                      <span className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
                         {course.thumbnail ? (
                           <img loading="lazy" decoding="async" src={course.thumbnail} alt="" className="h-full w-full object-cover" />
                         ) : (
@@ -314,16 +378,21 @@ const Dashboard = () => {
                             <BookOpen className="h-5 w-5" />
                           </span>
                         )}
-                      </Link>
+                      </span>
                       <div className="min-w-0 flex-1">
-                        <Link
-                          to={`/courses/${course.id}`}
-                          className="block truncate font-bold text-slate-900 hover:text-red-600 dark:text-white dark:hover:text-red-400"
-                        >
+                        <p className="truncate font-bold text-slate-900 dark:text-white">
                           {course.title}
-                        </Link>
+                        </p>
                         <p className="text-xs text-slate-500 dark:text-slate-400">
-                          Last accessed {course.lastAccessed}
+                          {course.studyLocked
+                            ? 'Study window closed — ask admin to extend'
+                            : `Last accessed ${course.lastAccessed}`}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-400 dark:text-slate-500">
+                          {course.duration ? `${course.duration} · ` : ''}
+                          {course.dueAt
+                            ? `Ends ${formatDate(course.dueAt)}`
+                            : 'Deadline from course duration'}
                         </p>
                         <div className="mt-2">
                           <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
@@ -338,14 +407,12 @@ const Dashboard = () => {
                           </div>
                         </div>
                       </div>
-                      <Link
-                        to={continueHref(course)}
-                        className="btn-secondary hidden !px-3 !py-2 sm:inline-flex"
-                      >
-                        <PlayCircle className="h-4 w-4" /> Continue
-                      </Link>
+                      <span className="btn-secondary inline-flex shrink-0 !px-3 !py-2">
+                        <PlayCircle className="h-4 w-4" />
+                        <span className="hidden sm:inline">Continue</span>
+                      </span>
                     </div>
-                  </div>
+                  </Link>
                 ))
               )}
             </div>
@@ -361,7 +428,9 @@ const Dashboard = () => {
                     { to: '/messages', label: 'Messages', icon: MessageCircle },
                     { to: '/calendar', label: 'Calendar', icon: CalendarDays },
                     { to: '/payments', label: 'Payments', icon: CreditCard },
-                    { to: '/jobs', label: 'Job board', icon: Briefcase },
+                    ...(hasCompletedCourse
+                      ? [{ to: '/jobs', label: 'Job board', icon: Briefcase }]
+                      : []),
                     { to: '/talent', label: 'Talent hub', icon: Users },
                   ].map(({ to, label, icon: Icon }) => (
                     <Link

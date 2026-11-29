@@ -136,6 +136,8 @@ export class EnrollmentsService {
               slug: true,
               type: true,
               thumbnail: true,
+              duration: true,
+              totalHours: true,
               instructor: {
                 select: { firstName: true, lastName: true },
               },
@@ -169,11 +171,19 @@ export class EnrollmentsService {
         (lesson) => lesson.module.courseId === enrollment.courseId,
       );
       const next = courseLessons.find((lesson) => !completedIds.has(lesson.id));
+      // Courses without stored dates inherit a window from enrolledAt plus
+      // the course duration, so older enrolments still show and obey it.
+      const window = enrollmentWindow(enrollment.course, enrollment);
+      const state = deadlineState(enrollment.course, enrollment);
       // Completed courses still open at the first lesson for review, so the
       // student never lands on the sales/detail page after clicking Continue.
       return {
         ...enrollment,
         nextLessonId: next?.id || courseLessons[0]?.id || null,
+        startAt: window.startAt,
+        dueAt: window.dueAt,
+        derivedDeadline: window.derivedDue,
+        studyLocked: state.expired,
       };
     });
 
