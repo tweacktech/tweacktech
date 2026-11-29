@@ -34,6 +34,7 @@ const EXPANSION_PARTS = [
   require('./expansions/part-F'),
   require('./expansions/part-G'),
   require('./expansions/part-H'),
+  require('./expansions/part-I'),
 ];
 
 const EXPANSIONS = EXPANSION_PARTS.reduce((acc, part) => {
@@ -547,6 +548,81 @@ const POSTS = [
       ['Be collaborative', 'Frame the ask around the role and your evidence, then listen. A reasonable counter-offer is rarely held against a candidate.'],
     ],
     k: ['Set a range in advance', 'Evaluate the full package', 'Keep the tone collaborative'],
+  },
+  {
+    t: 'Why Rust Is Winning Over Systems Teams', c: 'Backend Development', g: 'Rust,Systems,Backend',
+    i: 'Rust is no longer just a favourite for compiler writers. Systems teams adopt it when memory safety and predictable latency are part of the job description.',
+    s: [
+      ['Why the shift is happening now', 'A memory bug in a parser used to be an incident waiting to happen. Teams spent weeks on fuzzing, sanitizers and careful review to reduce the risk. Rust moves that class of failure to compile time, so the same bug becomes an error on a pull request. The change is not about fashion; it is about where you would rather discover a mistake.'],
+      ['What adoption really looks like', 'Successful migrations start at a boundary: a new proxy, a CLI, one hot endpoint. Replacing a mature service wholesale is rarely the first move. A small component gives the team room to learn the language and build shared libraries before the stakes rise.'],
+    ],
+    k: [
+      'Rust turns memory corruption into a compile error',
+      'Predictable latency matters as much as raw speed',
+      'Start migrations at a small, well-defined boundary',
+      'Budget for compile times and a smaller hiring pool',
+      'Learn ownership before any other Rust concept',
+    ],
+  },
+  {
+    t: 'AI Agents in Production: What Actually Changed', c: 'Backend Development', g: 'AI,Agents,Architecture',
+    i: 'Putting a model behind an API is easy. Making an agent reliable enough to call your systems is a backend engineering problem with new failure modes.',
+    s: [
+      ['The boundary is the product', 'A demo assumes the model behaves. Production assumes it will misuse a tool description, repeat a failed step or invent a permission. Reliability comes from narrow tool contracts, typed inputs and clear errors, not from a longer prompt.'],
+      ['Bounded loops win', 'Let the model choose between a small set of actions, validate the result in code, and stop after a fixed number of retries. Instrument token use and latency per workflow; one redundant reflection step can double both.'],
+    ],
+    k: [
+      'Treat agent tools like a versioned public API',
+      'Keep deterministic steps outside the model',
+      'Log every decision and tool call',
+      'Assume prompt injection is possible',
+      'Start with a low-blast-radius task',
+    ],
+  },
+  {
+    t: 'WebAssembly Beyond the Browser', c: 'Frontend Development', g: 'WebAssembly,Rust,Frontend',
+    i: 'WebAssembly started as a browser trick. It is now a portable sandbox for plugins, edge functions and untrusted code that must run predictably anywhere.',
+    s: [
+      ['A capability-based sandbox', 'A module begins with no file or network access. The host imports exactly the functions the module may call, so a plugin that resizes images never needs a database credential. That boundary is easier to audit than a permission system added after the fact.'],
+      ['Where it pays off', 'Use WebAssembly for expensive, self-contained work or when the sandbox is the point. For tiny serverless functions, compilation and instantiation can cost more than the work itself, so measure before you commit.'],
+    ],
+    k: [
+      'WebAssembly is a portable binary target, not a web-only feature',
+      'The host controls every capability',
+      'Plugins are the strongest everyday use case',
+      'Cold starts can dominate short functions',
+      'Rust produces small, predictable modules',
+    ],
+  },
+  {
+    t: 'Local-First Apps Are Back', c: 'Mobile Development', g: 'Local First,Offline,Sync',
+    i: 'Users expect apps to open on a plane and sync later. Local-first design makes the device a real source of truth and turns the server into a coordination service.',
+    s: [
+      ['Conflicts are the real work', 'Offline editing means two devices can change the same record. Last-write-wins quietly loses data, so choose a merge strategy per data type: counters can merge mathematically, text often benefits from a CRDT, and calendar events need human review.'],
+      ['Make sync visible', 'A save spinner is no longer enough. Show saved on this device, syncing, synced or needs attention. When people can see the state, they stop making conflicting edits out of uncertainty.'],
+    ],
+    k: [
+      'The device holds a real copy of the data',
+      'Choose a merge strategy before picking a database',
+      'Client schemas need careful migrations',
+      'Encryption shifts key recovery into product design',
+      'Cloud-only is still right for many apps',
+    ],
+  },
+  {
+    t: 'The Developer Portfolio Nobody Hates', c: 'Career & Interview Prep', g: 'Portfolio,Career,Projects',
+    i: 'A good portfolio is engineering evidence, not decoration. Three original projects, honest write-ups and a site that works on a phone beat a gallery of tutorials.',
+    s: [
+      ['Show decisions, not screenshots', 'Write what problem you solved, what constraints you had and what you would change. A repository with focused commits and a README that actually works tells an interviewer more than a polished landing page.'],
+      ['Treat it as a product', 'Semantic markup, real alt text, readable contrast and a layout that survives 360 pixels are part of the work. Keep the bundle small, check links quarterly and remove projects you no longer want to defend.'],
+    ],
+    k: [
+      'Three deep projects beat twelve tutorials',
+      'Explain trade-offs and the hardest bug',
+      'Keep commit history readable',
+      'Accessibility is part of the evidence',
+      'Maintain it every quarter',
+    ],
   },
 ];
 

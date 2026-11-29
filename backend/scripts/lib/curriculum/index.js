@@ -18,4 +18,5 @@ module.exports = [
   require('./javascript'),
   require('./html-css'),
   require('./git'),
+  require('./rust'),
 ];

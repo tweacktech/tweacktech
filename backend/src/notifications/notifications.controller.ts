@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Patch,
   Param,
@@ -37,5 +38,15 @@ export class NotificationsController {
   @Patch(':id/read')
   async markRead(@CurrentUser() user: any, @Param('id') id: string) {
     return this.notifications.markRead(user.sub, id);
+  }
+
+  @Delete()
+  async clearAll(@CurrentUser() user: any) {
+    return this.notifications.clear(user.sub);
+  }
+
+  @Delete(':id')
+  async remove(@CurrentUser() user: any, @Param('id') id: string) {
+    return this.notifications.remove(user.sub, id);
   }
 }

@@ -34,6 +34,10 @@ const NEW_COURSE_DEFAULTS = {
     category: 'devops',
     thumbnail: 'https://images.unsplash.com/photo-1556075798-4825dfaaf498?auto=format&fit=crop&w=1200&q=80',
   },
+  'rust-programming': {
+    category: 'backend',
+    thumbnail: 'https://images.unsplash.com/photo-1515879218367-8466d910aaa4?auto=format&fit=crop&w=1200&q=80',
+  },
 };
 
 const findAuthor = async () =>

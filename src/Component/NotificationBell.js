@@ -9,6 +9,7 @@ import {
   CreditCard,
   MessageCircle,
   Settings,
+  Trash2,
   X,
 } from 'lucide-react';
 import { useAuth } from '../AuthContext';
@@ -133,6 +134,28 @@ const NotificationBell = () => {
     }
   };
 
+  const deleteOne = async (item, event) => {
+    event?.stopPropagation();
+    try {
+      await api.delete(`/notifications/${item.id}`);
+      setItems((prev) => prev.filter((row) => row.id !== item.id));
+      if (!item.readAt) setUnread((value) => Math.max(0, value - 1));
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not delete that notification.'));
+    }
+  };
+
+  const clearAll = async () => {
+    if (!window.confirm('Delete all of your notifications? This cannot be undone.')) return;
+    try {
+      await api.delete('/notifications');
+      setItems([]);
+      setUnread(0);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Could not clear notifications.'));
+    }
+  };
+
   if (!isAuthenticated) return null;
 
   return (
@@ -177,6 +200,17 @@ const NotificationBell = () => {
                   <CheckCheck className="h-3.5 w-3.5" /> Mark all
                 </button>
               )}
+              {items.length > 0 && (
+                <button
+                  type="button"
+                  onClick={clearAll}
+                  className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                  title="Delete all notifications"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Clear all</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setOpen(false)}
@@ -213,34 +247,47 @@ const NotificationBell = () => {
                 const Icon = meta.icon;
                 const isUnread = !item.readAt;
                 return (
-                  <button
+                  <div
                     key={item.id}
-                    type="button"
-                    onClick={(event) => markRead(item, event)}
-                    className={`flex w-full items-start gap-3 border-b border-slate-100 px-4 py-3 text-left transition last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60 ${
+                    className={`group flex items-start gap-1 border-b border-slate-100 px-4 py-3 transition last:border-0 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-800/60 ${
                       isUnread ? 'bg-red-50/60 dark:bg-red-950/20' : ''
                     }`}
                   >
-                    <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${meta.tone}`}>
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-2">
-                        <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
-                          {item.title}
-                        </span>
-                        {isUnread && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-600" />}
+                    <button
+                      type="button"
+                      onClick={(event) => markRead(item, event)}
+                      className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                    >
+                      <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg ${meta.tone}`}>
+                        <Icon className="h-4 w-4" />
                       </span>
-                      {item.body && (
-                        <span className="mt-0.5 line-clamp-2 block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-                          {item.body}
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-2">
+                          <span className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                            {item.title}
+                          </span>
+                          {isUnread && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-600" />}
                         </span>
-                      )}
-                      <span className="mt-1 block text-[10px] text-slate-400">
-                        {timeAgo(item.createdAt)}
+                        {item.body && (
+                          <span className="mt-0.5 line-clamp-2 block text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                            {item.body}
+                          </span>
+                        )}
+                        <span className="mt-1 block text-[10px] text-slate-400">
+                          {timeAgo(item.createdAt)}
+                        </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => deleteOne(item, event)}
+                      className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      aria-label={`Delete ${item.title}`}
+                      title="Delete notification"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 );
               })
             )}

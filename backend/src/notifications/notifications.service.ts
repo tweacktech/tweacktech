@@ -124,4 +124,18 @@ export class NotificationsService {
     });
     return { updated: result.count };
   }
+
+  async remove(userId: string, id: string) {
+    const result = await this.prisma.notification.deleteMany({
+      where: { id, userId },
+    });
+    return { deleted: result.count };
+  }
+
+  async clear(userId: string) {
+    const result = await this.prisma.notification.deleteMany({
+      where: { userId },
+    });
+    return { deleted: result.count };
+  }
 }
