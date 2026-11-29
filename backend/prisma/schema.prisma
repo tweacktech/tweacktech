@@ -343,6 +343,9 @@ model Enrollment {
   status        EnrollmentStatus    @default(ACTIVE)
   progress      Float               @default(0) // 0-100 percentage
   enrolledAt    DateTime            @default(now())
+  startAt       DateTime?           // scheduled study start (defaults to enrolledAt)
+  dueAt         DateTime?           // study deadline (defaults to course duration from start)
+  reminderStage Int                 @default(0) // 0 none, 1 three-day, 2 one-day, 3 expired
   completedAt   DateTime?
   lastAccessedAt  DateTime?
 
@@ -354,6 +357,7 @@ model Enrollment {
   @@index([userId])
   @@index([courseId])
   @@index([status])
+  @@index([dueAt])
 }
 
 model LessonProgress {

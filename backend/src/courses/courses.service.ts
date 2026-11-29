@@ -21,6 +21,7 @@ import {
 import { NotificationsService } from '../notifications/notifications.service';
 import { applyCoursePricing, effectivePrice } from '../common/utils/course-pricing';
 import { stripBareImageUrls } from '../common/utils/text';
+import { deadlineState } from '../common/utils/deadlines';
 
 const STAFF_ROLES: Role[] = [Role.SUPERADMIN, Role.ADMIN, Role.STAFF];
 
@@ -768,6 +769,8 @@ export class CoursesService {
         discountPrice: true,
         discountStart: true,
         discountEnd: true,
+        duration: true,
+        totalHours: true,
         enrollmentLocked: true,
         enrollmentLockedMessage: true,
         instructorId: true,
@@ -814,11 +817,18 @@ export class CoursesService {
         progress: 0,
         lessons: [],
         nextLessonId: null,
+        startAt: null,
+        dueAt: null,
+        deadlinePassed: false,
+        studyLocked: false,
+        deadlineMessage: null,
         effectivePrice: effectivePrice(course),
         enrollmentLocked: course.enrollmentLocked,
         enrollmentLockedMessage: course.enrollmentLockedMessage,
       };
     }
+
+    const deadline = deadlineState(course, enrollment as any);
 
     const paidPayment = await this.prisma.payment.findFirst({
       where: { userId: user.sub, courseId, status: PaymentStatus.COMPLETED },
@@ -878,9 +888,12 @@ export class CoursesService {
         );
         const previousPassed =
           !previousModule || !previousHasQuiz || passedModules.has(previousModule.id);
-        const isUnlocked =
-          (lesson.isFree || Date.now() >= unlockTime) && previousPassed;
         const row = progressMap.get(lesson.id);
+        // After the deadline only completed lessons stay open for review.
+        const isUnlocked =
+          (lesson.isFree || Date.now() >= unlockTime) &&
+          previousPassed &&
+          (!deadline.expired || Boolean(row?.isCompleted));
         return {
           id: lesson.id,
           title: lesson.title,
@@ -909,6 +922,8 @@ export class CoursesService {
         status: enrollment.status,
         progress: enrollment.progress,
         enrolledAt: enrollment.enrolledAt,
+        startAt: deadline.startAt,
+        dueAt: deadline.dueAt,
         completedAt: enrollment.completedAt,
       },
       certificate: enrollment.certificate,
@@ -936,6 +951,13 @@ export class CoursesService {
         };
       }),
       nextLessonId: nextLesson?.id || null,
+      startAt: deadline.startAt,
+      dueAt: deadline.dueAt,
+      deadlinePassed: deadline.expired,
+      studyLocked: deadline.expired,
+      deadlineMessage: deadline.expired
+        ? 'Your study deadline has passed. Ask an administrator to extend it so you can continue.'
+        : null,
       effectivePrice: effectivePrice(course),
       enrollmentLocked: course.enrollmentLocked,
       enrollmentLockedMessage: course.enrollmentLockedMessage,

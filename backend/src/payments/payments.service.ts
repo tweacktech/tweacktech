@@ -21,6 +21,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { CertificatesService } from '../certificates/certificates.service';
 import { MediaService } from '../media/media.service';
 import { effectivePrice } from '../common/utils/course-pricing';
+import { enrollmentWindow } from '../common/utils/deadlines';
 import { RealtimeService } from '../realtime/realtime.service';
 
 const BANK_TRANSFER = 'BANK_TRANSFER';
@@ -88,6 +89,8 @@ export class PaymentsService {
         enrollmentLocked: true,
         enrollmentLockedMessage: true,
         instructorId: true,
+        duration: true,
+        totalHours: true,
       },
     });
     if (!course) throw new NotFoundException('Course not found');
@@ -444,10 +447,12 @@ export class PaymentsService {
     // Two idempotent writes instead of an interactive transaction. Neon's
     // pooled connections occasionally drop an interactive transaction; this
     // path must stay reliable because it grants paid course access.
+    const now = new Date();
+    const { dueAt } = enrollmentWindow(payment.course, { enrolledAt: now });
     const enrollment = await this.prisma.enrollment.upsert({
       where: { userId_courseId: { userId, courseId } },
       update: { status: 'ACTIVE' },
-      create: { userId, courseId, status: 'ACTIVE' },
+      create: { userId, courseId, status: 'ACTIVE', startAt: now, dueAt },
     });
 
     const updated = await this.prisma.payment.update({

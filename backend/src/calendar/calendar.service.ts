@@ -9,6 +9,7 @@ import { EnrollmentStatus, Role } from '@prisma/client';
 import { PrismaService } from '../common/services/prisma.service';
 import { MailService } from '../common/services/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
+import { enrollmentWindow } from '../common/utils/deadlines';
 
 @Injectable()
 export class CalendarService implements OnModuleInit, OnModuleDestroy {
@@ -46,7 +47,19 @@ export class CalendarService implements OnModuleInit, OnModuleDestroy {
       select: {
         courseId: true,
         enrolledAt: true,
-        course: { select: { id: true, title: true, thumbnail: true } },
+        startAt: true,
+        dueAt: true,
+        status: true,
+        progress: true,
+        course: {
+          select: {
+            id: true,
+            title: true,
+            thumbnail: true,
+            duration: true,
+            totalHours: true,
+          },
+        },
       },
     });
 
@@ -97,6 +110,40 @@ export class CalendarService implements OnModuleInit, OnModuleDestroy {
         location: session.meetingUrl ? 'Online' : null,
         url: session.meetingUrl || '/calendar',
       })),
+      ...enrollments.flatMap((row) => {
+        const { startAt, dueAt } = enrollmentWindow(row.course, row);
+        const events: any[] = [];
+        if (startAt.getTime() >= since.getTime()) {
+          events.push({
+            id: `course-start-${row.courseId}`,
+            entityId: row.courseId,
+            type: 'COURSE_START',
+            title: `Starts: ${row.course.title}`,
+            description: 'Your course study window opens today.',
+            start: startAt,
+            end: startAt,
+            allDay: true,
+            course: { id: row.course.id, title: row.course.title },
+            url: `/courses/${row.courseId}`,
+          });
+        }
+        if (dueAt.getTime() >= since.getTime()) {
+          events.push({
+            id: `deadline-${row.courseId}`,
+            entityId: row.courseId,
+            type: 'DEADLINE',
+            title: `Deadline: ${row.course.title}`,
+            description:
+              'Finish your lessons and module quizzes before this date.',
+            start: dueAt,
+            end: dueAt,
+            allDay: true,
+            course: { id: row.course.id, title: row.course.title },
+            url: `/courses/${row.courseId}`,
+          });
+        }
+        return events;
+      }),
       ...assignments
         .filter((assignment) => assignment.dueAt)
         .map((assignment) => ({

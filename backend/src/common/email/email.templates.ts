@@ -17,6 +17,8 @@ export type EmailTemplate =
   | 'enrollment'
   | 'account-disabled'
   | 'session-reminder'
+  | 'deadline-reminder'
+  | 'deadline-locked'
   | 'assignment-graded'
   | 'promotion'
   | 'generic';
@@ -392,6 +394,32 @@ export function renderEmail(
         text: `${data.headline || 'New at TweackTech'}\n\n${data.body || ''}\n\n${data.ctaUrl || `${siteUrl()}/courses`}`,
       };
 
+    case 'deadline-reminder':
+      return {
+        subject: `${data.daysLeft === 3 ? '3 days' : '1 day'} left to finish ${data.courseTitle || 'your course'}`,
+        html: emailLayout({
+          preheader: `Your study window for ${data.courseTitle} ends on ${data.dueDate || 'the deadline'}.`,
+          title: 'Course deadline reminder',
+          content: `${heading('Your study deadline is approaching')}
+            ${paragraph(`Hi ${escapeHtml(firstName)}, you have <strong>${data.daysLeft === 3 ? '3 days' : '1 day'}</strong> left to finish <strong>${escapeHtml(data.courseTitle || 'your course')}</strong>. Your study window closes on ${escapeHtml(data.dueDate || 'the deadline')}.`)}
+            ${paragraph('Finish the remaining lessons and module quizzes now. After the deadline, new lessons and quizzes are locked until an administrator extends your access.')}
+            ${button(data.url || link, 'Continue studying')}`,
+        }),
+        text: `You have ${data.daysLeft} day(s) left to finish ${data.courseTitle}. Deadline: ${data.dueDate}. ${data.url || link}`,
+      };
+    case 'deadline-locked':
+      return {
+        subject: `Study access ended for ${data.courseTitle || 'your course'}`,
+        html: emailLayout({
+          preheader: `Your study window for ${data.courseTitle} has closed.`,
+          title: 'Study window closed',
+          content: `${heading('Your study window has closed')}
+            ${paragraph(`Hi ${escapeHtml(firstName)}, the deadline for <strong>${escapeHtml(data.courseTitle || 'your course')}</strong> was ${escapeHtml(data.dueDate || 'the scheduled date')}. New lessons and quizzes are now locked.`)}
+            ${paragraph('Completed lessons remain available for review. If you still need time, contact your administrator to extend your deadline and unlock your course.')}
+            ${button(data.url || link, 'View your course')}`,
+        }),
+        text: `Your study window for ${data.courseTitle} ended on ${data.dueDate}. Ask an administrator to extend your deadline. ${data.url || link}`,
+      };
     case 'generic':
     default:
       return {

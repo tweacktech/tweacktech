@@ -36,7 +36,16 @@ cd backend
 DATABASE_URL="<direct, non-pooler URL>" npx prisma migrate deploy
 ```
 
-The latest schema adds `ActivityLog`, `MentorProfile` and `AttendanceRecord` models.
+The enrollment deadline feature adds `Enrollment.startAt`, `Enrollment.dueAt` and
+`Enrollment.reminderStage` (migration `20261129000000_enrollment_deadlines`).
+Deadline reminders run from Vercel Cron at 06:00 UTC, calling
+`POST /api/deadlines/sweep` with `Authorization: Bearer $CRON_SECRET`. Set
+`CRON_SECRET` in the API deployment's environment; the endpoint refuses to run
+without it. Existing enrollments without a stored deadline derive one from
+`enrolledAt` plus the course duration in weeks, so the calendar and lock rules
+apply to them too.
+
+The schema also adds `ActivityLog`, `MentorProfile` and `AttendanceRecord` models.
 For an existing Neon database that already has the earlier tables, the fastest safe
 update is:
 
@@ -99,6 +108,7 @@ Set these in **Project → Settings → Environment Variables** for Production
 | `CLOUDINARY_API_KEY` | Cloudinary key |
 | `CLOUDINARY_API_SECRET` | Cloudinary secret |
 | `RESEND_API_KEY` | Resend API key |
+| `CRON_SECRET` | shared secret for the daily `POST /api/deadlines/sweep` cron |
 | `EMAIL_FROM` | `TweackTech <noreply@your-verified-domain.com>` |
 | `SUPPORT_EMAIL` | support inbox |
 | `PUSHER_APP_ID` | Pusher app id |

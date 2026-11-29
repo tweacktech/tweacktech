@@ -8,6 +8,8 @@ import {
   ChevronRight,
   Clock,
   ExternalLink,
+  PlayCircle,
+  Timer,
   MapPin,
   Video,
   X,
@@ -20,6 +22,39 @@ import { getErrorMessage } from '../lib/apiError';
 
 const unwrap = (res) => (res?.data && res.data.data !== undefined ? res.data.data : res?.data);
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const EVENT_META = {
+  SESSION: {
+    label: 'Live session',
+    badge: 'badge-danger',
+    chip: 'bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-950/60 dark:text-red-300',
+    icon: 'bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400',
+    Icon: Video,
+  },
+  ASSIGNMENT: {
+    label: 'Assignment due',
+    badge: 'badge-warning',
+    chip: 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-300',
+    icon: 'bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400',
+    Icon: BookOpen,
+  },
+  COURSE_START: {
+    label: 'Course starts',
+    badge: 'badge-success',
+    chip: 'bg-sky-100 text-sky-700 hover:bg-sky-200 dark:bg-sky-950/60 dark:text-sky-300',
+    icon: 'bg-sky-100 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400',
+    Icon: PlayCircle,
+  },
+  DEADLINE: {
+    label: 'Study deadline',
+    badge: 'badge-warning',
+    chip: 'bg-orange-100 text-orange-800 hover:bg-orange-200 dark:bg-orange-950/60 dark:text-orange-300',
+    icon: 'bg-orange-100 text-orange-600 dark:bg-orange-950/60 dark:text-orange-400',
+    Icon: Timer,
+  },
+};
+
+const eventMeta = (type) => EVENT_META[type] || EVENT_META.ASSIGNMENT;
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -263,11 +298,7 @@ const CalendarPage = () => {
                             key={event.id}
                             type="button"
                             onClick={() => setSelected(event)}
-                            className={`block w-full truncate rounded px-1.5 py-1 text-left text-[10px] font-medium ${
-                              event.type === 'SESSION'
-                                ? 'bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-950/60 dark:text-red-300'
-                                : 'bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-300'
-                            }`}
+                            className={`block w-full truncate rounded px-1.5 py-1 text-left text-[10px] font-medium ${eventMeta(event.type).chip}`}
                             title={event.title}
                           >
                             {new Date(event.start).toLocaleTimeString(undefined, {
@@ -298,7 +329,8 @@ const CalendarPage = () => {
               <div className="mt-3 space-y-2.5">
                 {upcoming.length === 0 ? (
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Nothing scheduled yet. Live classes set by your instructor will appear here.
+                    Nothing scheduled yet. Your course start dates, study deadlines, assignments
+                    and live classes will appear here.
                   </p>
                 ) : (
                   upcoming.map((event) => (
@@ -309,17 +341,9 @@ const CalendarPage = () => {
                       className="flex w-full items-start gap-2.5 rounded-xl border border-slate-200 p-3 text-left transition hover:border-red-300 dark:border-slate-800 dark:hover:border-red-800"
                     >
                       <span
-                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${
-                          event.type === 'SESSION'
-                            ? 'bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400'
-                            : 'bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'
-                        }`}
+                        className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${eventMeta(event.type).icon}`}
                       >
-                        {event.type === 'SESSION' ? (
-                          <Video className="h-4 w-4" />
-                        ) : (
-                          <BookOpen className="h-4 w-4" />
-                        )}
+                        {React.createElement(eventMeta(event.type).Icon, { className: 'h-4 w-4' })}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-semibold text-slate-900 dark:text-white">
@@ -349,6 +373,12 @@ const CalendarPage = () => {
                 <p className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Assignment deadline
                 </p>
+                <p className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-sky-500" /> Course start
+                </p>
+                <p className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 rounded-full bg-orange-500" /> Study deadline
+                </p>
               </div>
               <p className="mt-4 text-[11px] leading-relaxed text-slate-400">
                 Reminders are sent by email and in-app before each live session. Enable browser
@@ -364,8 +394,8 @@ const CalendarPage = () => {
           <div className="modal-card w-full max-w-md border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-slate-900">
             <div className="modal-header flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5 dark:border-slate-800 sm:px-6 sm:py-4">
               <div>
-                <span className={selected.type === 'SESSION' ? 'badge-danger' : 'badge-warning'}>
-                  {selected.type === 'SESSION' ? 'Live session' : 'Assignment due'}
+                <span className={eventMeta(selected.type).badge}>
+                  {eventMeta(selected.type).label}
                 </span>
                 <h2 className="mt-2 text-xl font-bold text-slate-900 dark:text-white">
                   {selected.title}
@@ -420,6 +450,11 @@ const CalendarPage = () => {
               {selected.type === 'ASSIGNMENT' && (
                 <a href="/assignments" className="btn-primary flex-1">
                   <ExternalLink className="h-4 w-4" /> Open assignment
+                </a>
+              )}
+              {(selected.type === 'DEADLINE' || selected.type === 'COURSE_START') && selected.url && (
+                <a href={selected.url} className="btn-primary flex-1">
+                  <ExternalLink className="h-4 w-4" /> Open course
                 </a>
               )}
               <a

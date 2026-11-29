@@ -912,6 +912,25 @@ const CoursePlayer = () => {
           ]}
         />
 
+        {access?.dueAt && (
+          <div
+            className={`mt-4 rounded-xl border px-4 py-3 text-xs ${
+              access.deadlinePassed
+                ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200'
+                : 'border-slate-200 bg-white text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400'
+            }`}
+          >
+            <span className="font-bold uppercase tracking-wider">
+              {access.deadlinePassed ? 'Study window closed' : 'Study window'}
+            </span>{' '}
+            · {new Date(access.startAt).toLocaleDateString()} →{' '}
+            {new Date(access.dueAt).toLocaleDateString()}
+            {access.deadlinePassed
+              ? ' · Completed lessons remain available for review. Ask an administrator to extend your deadline.'
+              : ' · Reminders are sent 3 days and 1 day before the deadline.'}
+          </div>
+        )}
+
         <div className="mt-5 grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="min-w-0 max-w-full space-y-5 lg:col-span-2">
             {isLocked ? (
@@ -925,6 +944,8 @@ const CoursePlayer = () => {
                 <p className="max-w-sm text-sm text-slate-500 dark:text-slate-400">
                   {!enrolled
                     ? `Enroll in ${course.title} to unlock every lesson, assignment, and your certificate.`
+                    : access?.deadlinePassed
+                    ? `Your study deadline was ${new Date(access.dueAt).toLocaleDateString()}. Completed lessons stay open for review — ask an administrator to extend your time to continue.`
                     : accessLesson?.unlockAt &&
                       new Date(accessLesson.unlockAt).getTime() > Date.now()
                     ? `This lesson unlocks ${new Date(accessLesson.unlockAt).toLocaleString()}.`

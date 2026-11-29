@@ -16,6 +16,7 @@ import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 import { Roles } from '../common/decorators/roles.decorator';
 import { Role } from '@prisma/client';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { RequirePermissions } from '../common/decorators/permissions.decorator';
 
 @Controller('enrollments')
 @UseGuards(JwtAuthGuard)
@@ -78,6 +79,17 @@ export class EnrollmentsController {
     @CurrentUser() user: any,
   ) {
     return this.enrollmentsService.findCourseEnrollments(courseId, user);
+  }
+
+  @Patch(':id/deadline')
+  @Roles(Role.SUPERADMIN, Role.ADMIN, Role.STAFF)
+  @RequirePermissions('MANAGE_COURSES')
+  async extendDeadline(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: { startAt?: string; dueAt?: string; days?: number },
+    @CurrentUser() user: any,
+  ) {
+    return this.enrollmentsService.extendDeadline(id, user, body);
   }
 
   @Delete(':id')

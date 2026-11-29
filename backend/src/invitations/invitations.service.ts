@@ -18,6 +18,7 @@ import { PrismaService } from '../common/services/prisma.service';
 import { MailService } from '../common/services/mail.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { effectivePrice } from '../common/utils/course-pricing';
+import { enrollmentWindow } from '../common/utils/deadlines';
 
 @Injectable()
 export class InvitationsService {
@@ -52,6 +53,8 @@ export class InvitationsService {
         enrollmentLocked: true,
         enrollmentLockedMessage: true,
         instructorId: true,
+        duration: true,
+        totalHours: true,
         instructors: { select: { userId: true } },
       },
     });
@@ -223,10 +226,12 @@ export class InvitationsService {
     const message = data.message ? String(data.message).slice(0, 1000) : undefined;
 
     if (accessType === InvitationAccessType.FREE) {
+      const now = new Date();
+      const { dueAt } = enrollmentWindow(course, { enrolledAt: now });
       const enrollment = await this.prisma.enrollment.upsert({
         where: { userId_courseId: { userId: student.id, courseId } },
         update: { status: 'ACTIVE' },
-        create: { userId: student.id, courseId, status: 'ACTIVE' },
+        create: { userId: student.id, courseId, status: 'ACTIVE', startAt: now, dueAt },
       });
 
       const invitation = await this.prisma.courseInvitation.create({

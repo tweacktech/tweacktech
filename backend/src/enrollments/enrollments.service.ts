@@ -12,6 +12,7 @@ import { CertificatesService } from '../certificates/certificates.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { MailService } from '../common/services/mail.service';
 import { hasPassedQuiz } from '../common/utils/quiz';
+import { deadlineState, enrollmentWindow } from '../common/utils/deadlines';
 
 @Injectable()
 export class EnrollmentsService {
@@ -34,6 +35,8 @@ export class EnrollmentsService {
         title: true,
         type: true,
         price: true,
+        duration: true,
+        totalHours: true,
         isPublished: true,
         enrollmentLocked: true,
         enrollmentLockedMessage: true,
@@ -70,11 +73,15 @@ export class EnrollmentsService {
     // first: PaymentsService.completePayment() creates/activates the enrolment
     // when a payment is verified or approved by staff.
     if (course.type === CourseType.FREE) {
+      const now = new Date();
+      const { dueAt } = enrollmentWindow(course, { enrolledAt: now });
       const enrollment = await this.prisma.enrollment.create({
         data: {
           userId,
           courseId,
           status: EnrollmentStatus.ACTIVE,
+          startAt: now,
+          dueAt,
         },
         include: { course: true },
       });
@@ -238,7 +245,11 @@ export class EnrollmentsService {
         userId: true,
         courseId: true,
         enrolledAt: true,
+        startAt: true,
+        dueAt: true,
         status: true,
+        progress: true,
+        course: { select: { duration: true, totalHours: true } },
       },
     });
 
@@ -350,6 +361,59 @@ export class EnrollmentsService {
         user: {
           select: { id: true, firstName: true, lastName: true, email: true, avatar: true },
         },
+      },
+    });
+  }
+
+  /**
+   * Admin extension: move the study window and re-arm reminders. Extending a
+   * past-due enrolment is also how an administrator unlocks it.
+   */
+  async extendDeadline(
+    id: string,
+    user: { sub: string; role: Role },
+    body: { startAt?: string; dueAt?: string; days?: number },
+  ) {
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id },
+      include: { course: { select: { duration: true, totalHours: true } } },
+    });
+    if (!enrollment) throw new NotFoundException('Enrolment not found');
+    await this.assertCourseManager(enrollment.courseId, user);
+
+    const day = 24 * 60 * 60 * 1000;
+    let dueAt: Date;
+    if (body.dueAt) {
+      const parsed = new Date(body.dueAt);
+      if (Number.isNaN(parsed.getTime())) {
+        throw new BadRequestException('Enter a valid deadline date');
+      }
+      dueAt = parsed;
+    } else {
+      const days = Math.min(365, Math.max(1, Number(body.days) || 7));
+      const base =
+        enrollment.dueAt && enrollment.dueAt.getTime() > Date.now()
+          ? enrollment.dueAt
+          : new Date();
+      dueAt = new Date(base.getTime() + days * day);
+    }
+
+    let startAt = enrollment.startAt || enrollment.enrolledAt;
+    if (body.startAt) {
+      const parsed = new Date(body.startAt);
+      if (Number.isNaN(parsed.getTime())) {
+        throw new BadRequestException('Enter a valid start date');
+      }
+      startAt = parsed;
+    }
+
+    const stage = dueAt.getTime() > Date.now() ? 0 : 3;
+    return this.prisma.enrollment.update({
+      where: { id },
+      data: { startAt, dueAt, reminderStage: stage },
+      include: {
+        user: { select: { id: true, firstName: true, lastName: true, email: true } },
+        course: { select: { id: true, title: true, duration: true } },
       },
     });
   }
@@ -476,9 +540,28 @@ export class EnrollmentsService {
    *  - module.unlockAt / lesson.unlockAt (absolute dates)
    */
   private async assertLessonUnlocked(
-    enrollment: { id: string; courseId: string; enrolledAt: Date; userId: string },
+    enrollment: {
+      id: string;
+      courseId: string;
+      enrolledAt: Date;
+      userId: string;
+      startAt?: Date | null;
+      dueAt?: Date | null;
+      status?: string;
+      progress?: number;
+      course?: { duration?: string | null; totalHours?: number | null };
+    },
     lessonId: string,
   ) {
+    const window = deadlineState(enrollment.course || {}, enrollment);
+    if (window.expired) {
+      throw new BadRequestException({
+        message:
+          'The study deadline for this course has passed. Ask your administrator to extend it so you can continue.',
+        code: 'DEADLINE_PASSED',
+      });
+    }
+
     const lesson = await this.prisma.lesson.findUnique({
       where: { id: lessonId },
       include: {

@@ -98,6 +98,8 @@ const AdminCourseBuilder = () => {
 
   const [invitations, setInvitations] = useState([]);
   const [enrolled, setEnrolled] = useState([]);
+  const [deadlineEnrollment, setDeadlineEnrollment] = useState(null);
+  const [deadlineForm, setDeadlineForm] = useState({ startAt: '', dueAt: '' });
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteSearch, setInviteSearch] = useState('');
   const [candidates, setCandidates] = useState([]);
@@ -389,6 +391,43 @@ const AdminCourseBuilder = () => {
     0,
   );
 
+  const openDeadline = (enrollment) => {
+    setDeadlineEnrollment(enrollment);
+    setDeadlineForm({
+      startAt: toLocalInput(enrollment.startAt || enrollment.enrolledAt),
+      dueAt: toLocalInput(enrollment.dueAt),
+    });
+  };
+
+  const saveDeadline = async () => {
+    if (!deadlineEnrollment) return;
+    if (!deadlineForm.startAt || !deadlineForm.dueAt) {
+      setError('Choose both a start date and a deadline.');
+      return;
+    }
+    try {
+      const res = await api.patch(`/enrollments/${deadlineEnrollment.id}/deadline`, {
+        startAt: new Date(deadlineForm.startAt).toISOString(),
+        dueAt: new Date(deadlineForm.dueAt).toISOString(),
+      });
+      const updated = unwrap(res);
+      setEnrolled((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+      setDeadlineEnrollment(null);
+    } catch (err) {
+      setError(getErrorMessage(err, 'Unable to update that deadline.'));
+    }
+  };
+
+  const extendStudent = async (enrollment, days = 7) => {
+    try {
+      const res = await api.patch(`/enrollments/${enrollment.id}/deadline`, { days });
+      const updated = unwrap(res);
+      setEnrolled((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+    } catch (err) {
+      setError(getErrorMessage(err, 'Unable to extend that deadline.'));
+    }
+  };
+
   const removeStudent = async (enrollment) => {
     const name = `${enrollment.user?.firstName || ''} ${enrollment.user?.lastName || ''}`.trim();
     if (!window.confirm(`Remove ${name} from this course? Their progress will be deleted.`)) return;
@@ -521,7 +560,8 @@ const AdminCourseBuilder = () => {
             <Users className="h-4 w-4 text-red-600" /> Enrolled students
           </h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Remove a student to revoke their access and clear their progress for this course.
+            Set each learner's study window, extend a deadline to unlock their course, or remove
+            a student to revoke access and clear their progress.
           </p>
         </div>
         <div className="mt-4 space-y-2">
@@ -542,9 +582,29 @@ const AdminCourseBuilder = () => {
                     {enrollment.user?.firstName} {enrollment.user?.lastName}
                   </p>
                   <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                    {enrollment.user?.email} · {enrollment.status}
+                    {enrollment.user?.email} · {enrollment.status} · {enrollment.progress || 0}% complete
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-400">
+                    {enrollment.dueAt
+                      ? `${new Date(enrollment.startAt || enrollment.enrolledAt).toLocaleDateString()} → ${new Date(enrollment.dueAt).toLocaleDateString()}`
+                      : 'Deadline inherited from course duration'}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => openDeadline(enrollment)}
+                  className="btn-secondary !py-1.5 text-xs"
+                >
+                  <CalendarCheck className="h-3.5 w-3.5" /> Deadline
+                </button>
+                <button
+                  type="button"
+                  onClick={() => extendStudent(enrollment)}
+                  className="btn-secondary !py-1.5 text-xs"
+                  title="Extend by 7 days and unlock"
+                >
+                  <Clock className="h-3.5 w-3.5" /> +7 days
+                </button>
                 <button
                   type="button"
                   onClick={() => removeStudent(enrollment)}
@@ -1047,6 +1107,49 @@ const AdminCourseBuilder = () => {
             <button type="submit" disabled={saving} className="btn-primary">{saving ? 'Saving…' : 'Schedule session'}</button>
           </div>
         </form>
+      </Modal>
+
+      {/* Enrolment deadline modal */}
+      <Modal
+        open={Boolean(deadlineEnrollment)}
+        onClose={() => setDeadlineEnrollment(null)}
+        title="Set study deadline"
+        description={`Adjust the study window for ${deadlineEnrollment?.user?.firstName || 'this learner'}. Reminders are sent 3 days and 1 day before the deadline; extending it unlocks their course.`}
+      >
+        <div className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Start date" htmlFor="deadline-start">
+              <input
+                id="deadline-start"
+                type="datetime-local"
+                value={deadlineForm.startAt}
+                onChange={(event) => setDeadlineForm((prev) => ({ ...prev, startAt: event.target.value }))}
+                className="input-field"
+              />
+            </Field>
+            <Field label="Deadline" htmlFor="deadline-due">
+              <input
+                id="deadline-due"
+                type="datetime-local"
+                value={deadlineForm.dueAt}
+                onChange={(event) => setDeadlineForm((prev) => ({ ...prev, dueAt: event.target.value }))}
+                className="input-field"
+              />
+            </Field>
+          </div>
+          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            After the deadline, unfinished lessons and quizzes are locked. Completed lessons stay
+            available for review. Change the deadline to extend access at any time.
+          </p>
+          <div className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <button type="button" onClick={() => setDeadlineEnrollment(null)} className="btn-secondary">
+              Cancel
+            </button>
+            <button type="button" onClick={saveDeadline} className="btn-primary">
+              Save and unlock
+            </button>
+          </div>
+        </div>
       </Modal>
     </div>
   );
