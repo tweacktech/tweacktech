@@ -111,7 +111,7 @@ const POSTS = [
     k: ['Keep state as close as possible to its use', 'Context suits slow-changing global values', 'Server data usually needs a cache, not a global store'],
   },
   {
-    t: 'Web Performance:fix the LCP First', c: 'Frontend Development', g: 'Performance,Web Vitals,Frontend',
+    t: 'Web Performance: Fix the LCP First', c: 'Frontend Development', g: 'Performance,Web Vitals,Frontend',
     i: 'Largest Contentful Paint is usually dominated by one image or headline. Measure it before optimising anything else.',
     s: [
       ['Find the LCP element', 'Chrome DevTools tells you exactly which element is the LCP candidate. In most landing pages it is a hero image or the main heading.'],

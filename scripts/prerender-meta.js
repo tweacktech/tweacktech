@@ -457,7 +457,20 @@ const writeSitemap = (routes) => {
     '/', '/courses', '/mentors', '/talent', '/jobs', '/blog', '/about',
     '/contact', '/support', '/testimonials', '/faq', '/privacy', '/terms', '/cookies',
   ];
-  const paths = [...new Set([...staticPaths, ...routes.map((route) => route.path)])];
+  // Only submit pages a stranger can learn from. Marketplace listings,
+  // profiles, lessons and the IDE are thin or task pages and hurt quality
+  // signals when they dominate the sitemap.
+  const indexable = [
+    /^\/$/,
+    /^\/courses\/?$/,
+    /^\/courses\/[^/]+\/?$/,
+    /^\/blog\/?$/,
+    /^\/blog\/[^/]+\/?$/,
+    /^\/(about|contact|support|faq|privacy|terms|cookies)\/?$/,
+  ];
+  const paths = [...new Set([...staticPaths, ...routes.map((route) => route.path)])].filter(
+    (routePath) => indexable.some((pattern) => pattern.test(routePath)),
+  );
   const today = new Date().toISOString().slice(0, 10);
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths
     .map(

@@ -9,13 +9,7 @@ const { buildLessonHtml } = require('./lib/lesson-library');
 
 const prisma = new PrismaClient();
 
-const THUMBNAILS = {
-  PHP: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=1200&auto=format&fit=crop',
-  Python: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=1200&auto=format&fit=crop',
-  Node: 'https://images.unsplash.com/photo-1461749280684-dccba630e2f6?w=1200&auto=format&fit=crop',
-  SQL: 'https://images.unsplash.com/photo-1544383835-bda2bc66a55d?w=1200&auto=format&fit=crop',
-  MySQL: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?w=1200&auto=format&fit=crop',
-};
+const { tierThumbnail } = require('./lib/course-images');
 
 const MODULES = {
   beginner: [
@@ -217,6 +211,7 @@ async function main() {
         price,
         description: `${language === 'Node' ? 'Node.js' : language} ${level.toLowerCase()} course with practical, example-driven lessons. Build real features, debug them and understand why each decision matters.`,
         shortDescription: `${title} — hands-on ${language} lessons with examples`,
+        thumbnail: tierThumbnail(language, level),
         isPublished: true,
         enrollmentLocked: type !== CourseType.FREE,
         enrollmentLockedMessage: 'Enrolment for this course is not currently available.',
@@ -244,7 +239,7 @@ async function main() {
         duration: level === 'Beginner' ? '6 weeks' : level === 'Intermediate' ? '8 weeks' : '10 weeks',
         description: `${language} ${level.toLowerCase()} course with practical, example-driven lessons.`,
         shortDescription: `${title} — hands-on ${language} lessons with examples`,
-        thumbnail: THUMBNAILS[language],
+        thumbnail: tierThumbnail(language, level),
         isPublished: true,
         enrollmentLocked: type !== CourseType.FREE,
         enrollmentLockedMessage: 'Enrolment for this course is not currently available.',

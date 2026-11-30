@@ -158,8 +158,22 @@ const BlogDetail = () => {
             <span className="flex items-center gap-1.5">
               <Eye className="h-4 w-4" /> {post.viewCount ?? 0} views
             </span>
-            <span>{formatDate(post.publishedAt || post.createdAt)}</span>
+            <span>Published {formatDate(post.publishedAt || post.createdAt)}</span>
+            {post.updatedAt &&
+              new Date(post.updatedAt).toDateString() !==
+                new Date(post.publishedAt || post.createdAt).toDateString() && (
+                <span>Updated {formatDate(post.updatedAt)}</span>
+              )}
           </div>
+
+          {post.author?.bio && (
+            <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                About the author:
+              </span>{' '}
+              {post.author.bio}
+            </p>
+          )}
 
           <ShareButtons
             className="mt-4"

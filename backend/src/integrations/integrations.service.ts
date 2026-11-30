@@ -85,7 +85,12 @@ export class IntegrationsService {
     const wordCount = articlePlain.split(/\s+/).filter(Boolean).length;
     // Thin posts and bare republished articles are the two patterns that get a
     // site rejected for low-value content, so neither publishes unattended.
-    const tooShort = wordCount < MIN_ARTICLE_WORDS;
+    // This story was removed from the public blog because it republished
+    // another outlet's reporting. Never let the RSS feed bring it back.
+    const republishedStory = /bionic[- ]hands|technologyreview\.com\/.*bionic/i.test(
+      `${title} ${source}`,
+    );
+    const tooShort = wordCount < MIN_ARTICLE_WORDS || republishedStory;
     const needsCommentary = isSyndicated && !commentary;
     const canPublish = requestedPublish && !tooShort && !needsCommentary;
 

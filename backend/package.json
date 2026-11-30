@@ -33,6 +33,7 @@
     "audit:blog": "node scripts/audit-blog.js",
     "clean:syndicated": "node scripts/clean-syndicated-posts.js",
     "seed:public-content": "node scripts/seed-public-content.js",
+    "clean:public-content": "node scripts/clean-public-content.js",
     "fix:raw-urls": "node scripts/find-raw-urls.js --fix",
     "curriculum:check": "node scripts/audit-curriculum.js",
     "curriculum:build": "node scripts/rebuild-curriculum.js",

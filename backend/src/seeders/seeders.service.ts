@@ -123,18 +123,23 @@ export class SeedersService {
 
     const staff2 = await this.prisma.user.upsert({
       where: { email: 'instructor@tweacktech.com' },
-      update: {},
+      update: {
+        firstName: 'Meyor',
+        lastName: 'Dari',
+        bio: 'Full-stack engineer and curriculum lead at TweackTech. I write practical guides for developers learning React, Node.js and backend engineering.',
+        location: 'Lagos, Nigeria',
+      },
       create: {
         email: 'instructor@tweacktech.com',
         password: defaultPassword,
-        firstName: 'Sarah',
-        lastName: 'Developer',
+        firstName: 'Meyor',
+        lastName: 'Dari',
         role: Role.STAFF,
         permissions: ['MANAGE_COURSES', 'GRADE_ASSIGNMENTS'],
         isActive: true,
         emailVerified: true,
-        bio: 'React & TypeScript Expert',
-        location: 'New York, NY',
+        bio: 'Full-stack engineer and curriculum lead at TweackTech.',
+        location: 'Lagos, Nigeria',
         hourlyRate: 90,
         availability: 'Available',
         github: 'sarahdev',
@@ -1159,14 +1164,14 @@ export class SeedersService {
       },
       {
         userId: staff2.id,
-        headline: 'React & TypeScript Expert',
-        bio: 'Frontend specialist focused on design systems, accessibility and performant React applications. Available for freelance builds and code reviews.',
-        skills: ['React', 'TypeScript', 'Next.js', 'Tailwind CSS', 'Figma'],
-        experienceYears: 5,
+        headline: 'Full-Stack Engineer & Curriculum Lead',
+        bio: 'I build and teach backend systems, write the guides behind the TweackTech courses, and review real code with learners.',
+        skills: ['Node.js', 'React', 'TypeScript', 'PostgreSQL', 'Technical Writing'],
+        experienceYears: 8,
         hourlyRate: 90,
         currency: 'USD',
         availability: 'Available',
-        location: 'New York, NY',
+        location: 'Lagos, Nigeria',
         isPublished: true,
         isFeatured: true,
       },
@@ -1188,7 +1193,7 @@ export class SeedersService {
     for (const talent of talentSeeds) {
       await this.prisma.talentProfile.upsert({
         where: { userId: talent.userId },
-        update: {},
+        update: talent,
         create: talent,
       });
     }
