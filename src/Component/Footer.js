@@ -8,6 +8,7 @@ const columns = [
     title: 'Learn',
     links: [
       { to: '/courses', label: 'Course catalog' },
+      { to: '/ide', label: 'Free online IDE' },
       { to: '/dashboard', label: 'My dashboard' },
       { to: '/assignments', label: 'Assignments' },
       { to: '/register', label: 'Create account' },

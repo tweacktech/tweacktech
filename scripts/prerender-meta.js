@@ -13,6 +13,7 @@
 const fs = require('fs');
 const path = require('path');
 
+const ideCatalog = require('../src/data/ide-seo.json');
 const ROOT = path.resolve(__dirname, '..');
 const BUILD = path.join(ROOT, 'build');
 
@@ -168,6 +169,7 @@ const injectSeo = (html, options = {}) => {
         author: { '@type': 'Person', name: author },
         isPartOf: { '@id': `${SITE_URL}/#website` },
       },
+      ...(Array.isArray(options.graph) ? options.graph : []),
     ],
   };
   const ld = `<script id="tweacktech-ld" type="application/ld+json">${JSON.stringify(

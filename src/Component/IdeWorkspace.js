@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import {
   LANGUAGES,
+  LANGUAGE_BY_ID,
   getLanguage,
   newFile,
   nextFileName,
@@ -92,8 +93,16 @@ const injectHook = (html) => {
  * so work survives a crash, and a beforeunload guard keeps an accidental
  * refresh from silently starting a new session.
  */
-const IdeWorkspace = () => {
-  const [workspace, setWorkspace] = useState(loadWorkspace);
+const ensureLanguage = (current, languageId) => {
+  if (!languageId || !LANGUAGE_BY_ID[languageId]) return current;
+  const existing = current.files.find((file) => file.language === languageId);
+  if (existing) return { ...current, activeId: existing.id };
+  const file = newFile(languageId, current.files);
+  return { files: [file, ...current.files], activeId: file.id };
+};
+
+const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) => {
+  const [workspace, setWorkspace] = useState(() => ensureLanguage(loadWorkspace(), initialLanguage));
   const [output, setOutput] = useState([]);
   const [diagnostics, setDiagnostics] = useState([]);
   const [preview, setPreview] = useState(null);
@@ -124,6 +133,11 @@ const IdeWorkspace = () => {
       /* storage may be full or unavailable */
     }
   }, [workspace]);
+
+  useEffect(() => {
+    if (!initialLanguage) return;
+    setWorkspace((prev) => ensureLanguage(prev, initialLanguage));
+  }, [initialLanguage]);
 
   // Focus mode: the workspace stays put until Exit IDE is used.
   useEffect(() => {
@@ -426,7 +440,7 @@ const IdeWorkspace = () => {
   if (!active) return null;
 
   return (
-    <div className="flex h-[100dvh] flex-col overflow-hidden bg-slate-950 text-slate-100">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-950 text-slate-100">
       {/* Code-mode header: no site navigation; Exit IDE is the only way out. */}
       <div className="flex flex-none items-center gap-3 border-b border-slate-800 bg-slate-950 px-3 py-2">
         <Link
@@ -435,9 +449,10 @@ const IdeWorkspace = () => {
         >
           <ArrowLeft className="h-3.5 w-3.5" /> Exit IDE
         </Link>
-        <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-red-400">
-          <Terminal className="h-4 w-4" /> Free IDE
-        </span>
+        <h1 className="flex min-w-0 items-center gap-2 truncate text-sm font-bold text-white">
+          <Terminal className="h-4 w-4 shrink-0 text-red-400" />
+          <span className="truncate">{heading}</span>
+        </h1>
         <span className="hidden text-[11px] text-slate-500 sm:inline">
           Reload is blocked — your work is saved locally
         </span>

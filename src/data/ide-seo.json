@@ -1,0 +1,436 @@
+{
+  "hub": {
+    "id": "ide",
+    "path": "/ide",
+    "h1": "Free online IDE",
+    "title": "Free Online IDE — Write and Run Code in Your Browser",
+    "description": "Use TweackTech's free online IDE to write and run JavaScript, Python, TypeScript, SQL, HTML, CSS, Java, C, C++, Go, PHP, Ruby and Rust in your browser. No download, account or payment.",
+    "keywords": "online IDE, free online IDE, browser IDE, code editor online, web IDE, online compiler, JavaScript IDE, Python IDE, run code online",
+    "intro": "TweackTech's free online IDE is a multi-file code editor that runs in the browser. Open it, pick a language, press Run, and read the console or a live preview. Nothing to install, and you do not need an account.",
+    "points": [
+      "JavaScript, TypeScript, Python and SQL run on your own device, so a short script does not wait on a server.",
+      "HTML, CSS and Markdown render a live preview. JSON and YAML are checked and the error points at the bad line.",
+      "PHP, Go, Bash, C, C++, Java, C#, Ruby and Rust compile on a free remote runner, and compiler errors come back with a line number when the toolchain reports one.",
+      "Keep several files open, rename them, and switch languages per file. The workspace stays in this browser until you reset it.",
+      "Press Ctrl+Enter or Cmd+Enter to run. Click a problem to jump to that line."
+    ],
+    "faq": [
+      {
+        "q": "What is an online IDE?",
+        "a": "An online IDE is a code editor that runs in the browser. You can write a program, run it and read the output without installing Visual Studio Code, Python or a compiler on your computer."
+      },
+      {
+        "q": "Is the TweackTech IDE free?",
+        "a": "Yes. The editor, the in-browser runners and the remote compilers are free. You do not need an account to open the IDE or run code."
+      },
+      {
+        "q": "Which languages can I run?",
+        "a": "JavaScript, TypeScript, Python, SQL, HTML, CSS, JSON, YAML, Markdown, PHP, Go, Bash, C, C++, Java, C#, Ruby and Rust."
+      },
+      {
+        "q": "Does my code stay on this device?",
+        "a": "Files are saved in this browser. Languages that need a compiler are sent to a public code runner only when you press Run, so that runner can compile them."
+      }
+    ]
+  },
+  "languages": [
+    {
+      "id": "javascript",
+      "label": "JavaScript",
+      "h1": "JavaScript online IDE",
+      "title": "JavaScript Online IDE — Run JavaScript in the Browser",
+      "description": "Write and run JavaScript in a free online IDE. console.log, errors and stack traces stay in the page. No Node install and no account.",
+      "keywords": "JavaScript online IDE, JavaScript playground, run JavaScript online, JS compiler online, browser JavaScript editor",
+      "intro": "This JavaScript online IDE runs your script in an isolated sandbox in the browser. Use console.log to print, press Run, and read stdout plus any stack trace with a line number.",
+      "points": [
+        "The starter file loops over a list and prints each item. Replace it with your own script.",
+        "console.log, console.warn and thrown errors show up in the Console and Problems tabs.",
+        "The sandbox cannot read the rest of the TweackTech page, so a script cannot change your account.",
+        "TypeScript, HTML and JSON each have their own editor if you want to try the same idea in another language."
+      ],
+      "faq": [
+        {
+          "q": "Can I run JavaScript without installing Node?",
+          "a": "Yes. This IDE uses the browser's JavaScript engine. You do not need Node, npm or a local file."
+        },
+        {
+          "q": "Will document or window work?",
+          "a": "The script runs in a sandbox, not in the IDE page itself. Use console.log for output. For a page you can see, open the HTML IDE and write a document there."
+        }
+      ]
+    },
+    {
+      "id": "typescript",
+      "label": "TypeScript",
+      "h1": "TypeScript online IDE",
+      "title": "TypeScript Online IDE — Check Types and Run TypeScript",
+      "description": "A free TypeScript IDE in the browser. Type errors are listed with line numbers, then the program runs as JavaScript. No tsc install.",
+      "keywords": "TypeScript online IDE, TypeScript playground, run TypeScript online, TypeScript compiler browser",
+      "intro": "The TypeScript online IDE compiles your file in the browser, lists type errors in Problems, and runs the compiled JavaScript. You can try interfaces, unions and generics without a project setup.",
+      "points": [
+        "A type error does not require a terminal. Open Problems and click the line.",
+        "The starter declares a Course interface and prints the title and lesson count.",
+        "Compilation happens on your device. Nothing is uploaded for a normal TypeScript run.",
+        "When the types check out, output appears in the same Console as the JavaScript IDE."
+      ],
+      "faq": [
+        {
+          "q": "Do I need tsconfig or npm to run TypeScript here?",
+          "a": "No. Paste a single TypeScript file and press Run. The IDE compiles that file in the browser."
+        },
+        {
+          "q": "Where do type errors show?",
+          "a": "They appear in the Problems tab with a line and column. Click one to move the cursor to that line."
+        }
+      ]
+    },
+    {
+      "id": "python",
+      "label": "Python",
+      "h1": "Python online IDE",
+      "title": "Python Online IDE — Run Python in Your Browser",
+      "description": "Run Python in a free online IDE. print, tracebacks and your script stay in the browser through Pyodide. No Python install and no account.",
+      "keywords": "Python online IDE, Python compiler online, run Python online, Python playground, Pyodide IDE",
+      "intro": "This Python online IDE runs CPython in the browser with Pyodide, a WebAssembly build of Python. Write a script, press Run, and read print output or a traceback that points at your file.",
+      "points": [
+        "The first run downloads the Python runtime, then later runs in this tab start faster.",
+        "Use print, loops, functions, lists and dictionaries the same way you would in a local file.",
+        "A traceback names the line in your file. Click the problem to jump there.",
+        "The editor does not include a pip install for every package. The standard library that ships with this runtime is what you can import."
+      ],
+      "faq": [
+        {
+          "q": "Can I learn Python without installing it?",
+          "a": "Yes. Open this page, edit the starter and press Run. Python executes in the browser, so a school or library computer is enough."
+        },
+        {
+          "q": "Is this the same as python.org IDLE?",
+          "a": "It is a browser editor plus a Python runtime, not the IDLE desktop app. You get an editor, a Run button and a console."
+        }
+      ]
+    },
+    {
+      "id": "sql",
+      "label": "SQL",
+      "h1": "SQL online IDE",
+      "title": "SQL Online IDE — Write and Run SQL in the Browser",
+      "description": "Practice SQL in a free online IDE. Query sample students, courses and enrollments tables with sql.js. No database server to install.",
+      "keywords": "SQL online IDE, SQL playground, run SQL online, SQL editor browser, learn SQL",
+      "intro": "The SQL online IDE runs queries in the browser against a small sample database: students, courses and enrollments. SELECT, WHERE, ORDER BY and JOINs return a result grid in the console.",
+      "points": [
+        "The starter selects students with a score of 80 or higher, ordered by score.",
+        "Tables are recreated for the session, so a DROP or DELETE only affects this practice database.",
+        "Broken SQL is reported with the parser message instead of a blank screen.",
+        "Use it to rehearse a query before you write it against a real database at work or in a TweackTech course."
+      ],
+      "faq": [
+        {
+          "q": "Which SQL dialect is this?",
+          "a": "Queries run on SQLite via sql.js. Most classroom SQL — SELECT, WHERE, JOIN, GROUP BY, ORDER BY — works. Vendor-specific syntax may not."
+        },
+        {
+          "q": "Can I upload my own database?",
+          "a": "This page is a practice editor with seeded tables. It is not a host for a private production database."
+        }
+      ]
+    },
+    {
+      "id": "html",
+      "label": "HTML",
+      "h1": "HTML online IDE",
+      "title": "HTML Online IDE — Edit HTML and Preview the Page",
+      "description": "A free HTML IDE with a live preview. Edit a page, press Run, and see the rendered result next to your markup. No hosting account required.",
+      "keywords": "HTML online IDE, HTML editor online, HTML preview, online HTML compiler, write HTML in browser",
+      "intro": "The HTML online IDE is a page editor with a live preview. Change the markup, press Run, and the preview renders the document. Script errors are reported with a line number.",
+      "points": [
+        "Start from a complete document: doctype, head, title and body.",
+        "The preview is isolated from the IDE, so a script in your page does not rewrite the editor.",
+        "Pair it with the CSS IDE when you want to style a page, or the JavaScript IDE when you only need console output.",
+        "Nothing is published. The preview exists only in this browser until you copy the file out."
+      ],
+      "faq": [
+        {
+          "q": "Can I preview HTML without CodePen or a host?",
+          "a": "Yes. This page renders your document locally when you press Run. You do not create an account or upload the file."
+        },
+        {
+          "q": "Does the preview run JavaScript inside the HTML?",
+          "a": "Yes. A script in the document runs in the preview. If it throws, the Problems tab shows the message and line."
+        }
+      ]
+    },
+    {
+      "id": "css",
+      "label": "CSS",
+      "h1": "CSS online IDE",
+      "title": "CSS Online IDE — Write CSS and Preview the Result",
+      "description": "Write CSS in a free online IDE and preview the result in the browser. Useful for colours, type and layout before you add the rules to a project.",
+      "keywords": "CSS online IDE, CSS playground, CSS editor online, preview CSS in browser",
+      "intro": "The CSS online IDE lets you write a stylesheet and preview it immediately. Use it to try a colour, a font stack or a button style without opening a desktop editor.",
+      "points": [
+        "The starter styles a heading, a paragraph and a button — edit the values and press Run.",
+        "The preview updates from this file only. It does not change the TweackTech site theme.",
+        "When the rule belongs in a real page, copy it into your project or into the HTML IDE.",
+        "Invalid rules are easier to spot against the preview than in a long stylesheet you cannot see."
+      ],
+      "faq": [
+        {
+          "q": "Can I test a CSS snippet without a full website?",
+          "a": "Yes. Paste the rules, press Run and look at the preview. You do not need a repository or a build tool."
+        }
+      ]
+    },
+    {
+      "id": "json",
+      "label": "JSON",
+      "h1": "JSON online IDE",
+      "title": "JSON Online IDE — Validate JSON in the Browser",
+      "description": "Paste JSON into a free online IDE and see the exact line that fails to parse. Useful for config files, API bodies and package manifests.",
+      "keywords": "JSON online IDE, JSON validator, JSON editor online, format JSON browser",
+      "intro": "The JSON IDE parses your file in the browser and points at the first syntax error. Use it when an API body or a config file is almost valid and the usual error message is only 'unexpected token'.",
+      "points": [
+        "The starter is a small course object with a title, a price and a list of topics.",
+        "A missing comma, a trailing comma or a single-quoted string is reported with a position.",
+        "Parsing stays on your device. The file is not sent to a formatter service.",
+        "JSON is data, not a program: Run validates it rather than executing it."
+      ],
+      "faq": [
+        {
+          "q": "Will this format or only check my JSON?",
+          "a": "Run checks that the file parses and reports the problem location. It does not upload the file to a remote pretty-printer."
+        }
+      ]
+    },
+    {
+      "id": "yaml",
+      "label": "YAML",
+      "h1": "YAML online IDE",
+      "title": "YAML Online IDE — Check YAML in the Browser",
+      "description": "Edit and validate YAML in a free online IDE. Indentation errors are reported with a line, which helps with CI configs and Kubernetes snippets.",
+      "keywords": "YAML online IDE, YAML validator, YAML editor online, check YAML syntax",
+      "intro": "The YAML IDE checks indentation and structure in the browser. It is aimed at short config files — a workflow, a list of steps — where one bad indent breaks the whole document.",
+      "points": [
+        "The starter is a minimal CI workflow with a push trigger and a test job.",
+        "Tabs and mismatched indentation are the usual failures, and the message includes a line.",
+        "Validation runs locally. A private config is not posted to a third-party linter.",
+        "This is a checker and editor, not a runner for GitHub Actions or Kubernetes."
+      ],
+      "faq": [
+        {
+          "q": "Can I lint a GitHub Actions file here?",
+          "a": "You can check that the YAML parses. The IDE does not execute the workflow or talk to GitHub."
+        }
+      ]
+    },
+    {
+      "id": "markdown",
+      "label": "Markdown",
+      "h1": "Markdown online IDE",
+      "title": "Markdown Online IDE — Write Markdown and Preview It",
+      "description": "Write Markdown in a free online IDE and render the preview in the browser. Headings, lists and code fences update when you press Run.",
+      "keywords": "Markdown online IDE, Markdown preview, Markdown editor browser, write README online",
+      "intro": "The Markdown IDE is a writing pane plus a preview. Draft a lesson, a README or a short note, press Run, and read the rendered headings, lists and code blocks.",
+      "points": [
+        "The starter includes a heading, bold text, a list and a fenced code block.",
+        "The preview renders in this browser. The note is not published to a blog.",
+        "Code fences stay as code in the preview; they are not executed.",
+        "For a program rather than a document, switch to the JavaScript or Python IDE."
+      ],
+      "faq": [
+        {
+          "q": "Is this a Markdown viewer or an editor?",
+          "a": "Both. You edit the source on the left and press Run to render it. Nothing is posted publicly."
+        }
+      ]
+    },
+    {
+      "id": "php",
+      "label": "PHP",
+      "h1": "PHP online IDE",
+      "title": "PHP Online IDE — Run PHP without a Local Server",
+      "description": "Run PHP in a free online IDE. Echo, arrays and small scripts execute on a remote runner and the output returns to this page. No XAMPP install.",
+      "keywords": "PHP online IDE, run PHP online, PHP compiler online, PHP playground",
+      "intro": "The PHP online IDE sends your file to a free public code runner when you press Run, then shows echo output and PHP errors. You can try a snippet without Apache, nginx or a local php.ini.",
+      "points": [
+        "The starter loops over course names and prints a numbered list.",
+        "Use it for language practice: variables, arrays, foreach and functions.",
+        "A parse error comes back in the Problems list when the runner includes a line number.",
+        "Do not paste passwords or private keys. The file is transmitted so it can be executed."
+      ],
+      "faq": [
+        {
+          "q": "Do I need XAMPP to run PHP here?",
+          "a": "No. Press Run and the snippet executes on a remote runner. This is not a full web server with a database or file uploads."
+        }
+      ]
+    },
+    {
+      "id": "go",
+      "label": "Go",
+      "h1": "Go online IDE",
+      "title": "Go Online IDE — Compile and Run Go in the Browser",
+      "description": "Write and run Go in a free online IDE. fmt.Println and compiler errors come back from a remote Go toolchain. No local Go install.",
+      "keywords": "Go online IDE, Golang playground, run Go online, Go compiler online",
+      "intro": "The Go IDE compiles a single file with a remote Go toolchain and prints program output or build errors. It is a quick way to try a loop, a slice or fmt before you create a module locally.",
+      "points": [
+        "The starter is a complete main package that ranges over a slice of course names.",
+        "Build failures, including the line the compiler names, show in Problems.",
+        "This runs one file. It does not download modules or run go test for a multi-package repo.",
+        "The source is sent to the runner only when you press Run."
+      ],
+      "faq": [
+        {
+          "q": "How is this different from go.dev/play?",
+          "a": "Both compile Go remotely. This one sits inside TweackTech next to the other language IDEs, with the same file tabs, Problems list and local save."
+        }
+      ]
+    },
+    {
+      "id": "bash",
+      "label": "Bash",
+      "h1": "Bash online IDE",
+      "title": "Bash Online IDE — Run a Shell Script in the Browser",
+      "description": "Try a Bash script in a free online IDE. echo, loops and variables run on a remote shell and the transcript comes back to the page.",
+      "keywords": "Bash online IDE, run bash online, shell script playground, online shell editor",
+      "intro": "The Bash IDE runs a short shell script on a remote runner. Use it to check a for-loop, a variable or an echo line when you cannot open a terminal on the computer you are using.",
+      "points": [
+        "The starter prints one line per course name.",
+        "You get the script's stdout and stderr, not an interactive root shell.",
+        "Keep scripts small and free of secrets. The text is sent so it can run.",
+        "A syntax error is listed with a line when the shell reports one."
+      ],
+      "faq": [
+        {
+          "q": "Is this a remote SSH session?",
+          "a": "No. It runs the script you wrote and returns the output. It is not a login shell on a server you control."
+        }
+      ]
+    },
+    {
+      "id": "c",
+      "label": "C",
+      "h1": "C online IDE",
+      "title": "C Online IDE — Compile and Run C in the Browser",
+      "description": "Compile and run C in a free online IDE. printf output and compiler errors return to the page. No gcc install and no account.",
+      "keywords": "C online IDE, C compiler online, run C online, online C editor",
+      "intro": "The C IDE compiles a single file remotely and shows printf output or the compiler's errors. It is enough for a main function, a loop and a first look at pointers without installing a toolchain.",
+      "points": [
+        "The starter includes stdio.h and prints a numbered list from an array.",
+        "A missing semicolon or an unknown identifier is reported back with a line when gcc provides one.",
+        "One file only: there is no separate header project and no link to a library you upload.",
+        "Source is sent to the runner when you press Run. Do not include secrets."
+      ],
+      "faq": [
+        {
+          "q": "Which C standard does it compile?",
+          "a": "It uses the public runner's default C compiler settings. Classroom C — stdio, arrays, loops, functions — is what this page is for."
+        }
+      ]
+    },
+    {
+      "id": "cpp",
+      "label": "C++",
+      "h1": "C++ online IDE",
+      "title": "C++ Online IDE — Compile and Run C++ in the Browser",
+      "description": "A free C++ IDE in the browser. Write a main function, compile it remotely, and read cout or the compiler error without installing g++.",
+      "keywords": "C++ online IDE, C++ compiler online, run C++ online, cpp playground",
+      "intro": "The C++ online IDE compiles one translation unit on a remote toolchain. Use iostream, vectors and strings, press Run, and read either the program output or the first compiler diagnostic.",
+      "points": [
+        "The starter walks a vector of strings and prints each one.",
+        "Click a compiler error to land on the line the message names.",
+        "Templates and the standard library that ship with the runner are available. Custom libraries are not.",
+        "The file leaves your browser only for that run."
+      ],
+      "faq": [
+        {
+          "q": "Can I compile C++ on a Chromebook or a phone?",
+          "a": "Yes, as long as the browser can reach the runner. You do not install g++ or Visual Studio."
+        }
+      ]
+    },
+    {
+      "id": "java",
+      "label": "Java",
+      "h1": "Java online IDE",
+      "title": "Java Online IDE — Compile and Run Java in the Browser",
+      "description": "Run Java in a free online IDE. A Main class compiles remotely and System.out comes back to the page. No JDK install.",
+      "keywords": "Java online IDE, Java compiler online, run Java online, Java playground",
+      "intro": "The Java IDE expects a Main class, compiles it remotely, and prints System.out or javac's errors. Use it for a first program, a loop or a small method without installing a JDK.",
+      "points": [
+        "The starter class is named Main, which is what the runner executes.",
+        "Keep the public class name in step with what the file needs, or the compiler will reject it.",
+        "Compiler messages show in Problems. Click one to jump to the line.",
+        "This is one class, not a Maven or Gradle project."
+      ],
+      "faq": [
+        {
+          "q": "Why is the class called Main?",
+          "a": "The remote runner looks for Main as the entry point. Name the public class Main so the program starts."
+        }
+      ]
+    },
+    {
+      "id": "csharp",
+      "label": "C#",
+      "h1": "C# online IDE",
+      "title": "C# Online IDE — Compile and Run C# in the Browser",
+      "description": "Write and run C# in a free online IDE. Console.WriteLine and compiler errors come from a remote toolchain. No Visual Studio install.",
+      "keywords": "C# online IDE, C# compiler online, run C# online, csharp playground",
+      "intro": "The C# IDE compiles a short program remotely and returns Console output. It is a way to try a loop or string interpolation when Visual Studio or the .NET SDK is not installed.",
+      "points": [
+        "The starter is a Program class with a Main method that prints a numbered list.",
+        "Build errors appear in Problems with a line when the compiler includes one.",
+        "One file, not a solution with NuGet packages.",
+        "The source is sent only when you press Run."
+      ],
+      "faq": [
+        {
+          "q": "Do I need the .NET SDK?",
+          "a": "Not for this page. The runner compiles the file. You still want the SDK locally when you start a real project."
+        }
+      ]
+    },
+    {
+      "id": "ruby",
+      "label": "Ruby",
+      "h1": "Ruby online IDE",
+      "title": "Ruby Online IDE — Run Ruby in the Browser",
+      "description": "Run Ruby in a free online IDE. puts, blocks and small scripts execute remotely and the output returns here. No local Ruby install.",
+      "keywords": "Ruby online IDE, run Ruby online, Ruby playground, Ruby compiler browser",
+      "intro": "The Ruby IDE runs a script on a remote runner. puts, arrays and blocks work as they do in a local file, and the transcript comes back to the Console.",
+      "points": [
+        "The starter uses each_with_index to print a numbered list of courses.",
+        "A syntax error is shown in Problems when Ruby reports a line.",
+        "Gems are not installed on demand. Write code that uses the language itself.",
+        "Do not put API keys in the file. It is sent so it can run."
+      ],
+      "faq": [
+        {
+          "q": "Can I run a Rails app here?",
+          "a": "No. This is a single Ruby script. It is not a Rails server, a database or a gem bundle."
+        }
+      ]
+    },
+    {
+      "id": "rust",
+      "label": "Rust",
+      "h1": "Rust online IDE",
+      "title": "Rust Online IDE — Compile and Run Rust in the Browser",
+      "description": "Compile Rust in a free online IDE. println output and rustc errors return to the page, including the line the compiler names. No local Rustup install.",
+      "keywords": "Rust online IDE, Rust playground, run Rust online, rustc browser",
+      "intro": "The Rust IDE compiles a main function remotely and shows println output or rustc diagnostics. Use it to try ownership, a loop or a slice without installing rustup.",
+      "points": [
+        "The starter enumerates an array and prints each name.",
+        "rustc notes are copied into Problems. Click the line the compiler cites.",
+        "Crates from crates.io are not fetched. Stay with the standard library in this file.",
+        "The source is sent to the runner when you press Run."
+      ],
+      "faq": [
+        {
+          "q": "Is this the same as the official Rust playground?",
+          "a": "It also compiles remotely. Here the editor matches the other TweackTech IDEs: several files, a Problems list, and the code saved in this browser."
+        }
+      ]
+    }
+  ]
+}

@@ -254,8 +254,8 @@ const LandingPage = () => {
 
               <p className="mx-auto mt-5 max-w-xl text-lg text-slate-600 dark:text-slate-400 lg:mx-0">
                 TweackTech combines a modern learning platform with a programmer talent hub.
-                Build real projects, earn certificates, and connect with companies hiring
-                developers.
+                Try the free online IDE, build real projects, earn certificates, and connect
+                with companies hiring developers.
               </p>
 
               <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row lg:justify-start">

@@ -237,7 +237,8 @@ function AppRoutes() {
             <Route path="/faq" element={<FAQPage />} />
             <Route path="/typing" element={<SpeedTypingTest />} />
             <Route path="/ide" element={<IdePage />} />
-            <Route path="/playground" element={<IdePage />} />
+            <Route path="/ide/:language" element={<IdePage />} />
+            <Route path="/playground" element={<Navigate to="/ide" replace />} />
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/cookies" element={<CookiePolicyPage />} />

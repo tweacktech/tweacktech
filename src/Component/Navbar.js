@@ -14,6 +14,7 @@ import {
   Download,
   GraduationCap,
   LayoutDashboard,
+  Terminal,
   LogOut,
   Menu,
   MessageCircle,
@@ -28,6 +29,7 @@ import ThemeToggle from './ThemeToggle';
 
 const navLinks = [
   { to: '/courses', label: 'Courses', icon: BookOpen },
+  { to: '/ide', label: 'IDE', icon: Terminal },
   { to: '/mentors', label: 'Mentors', icon: BadgeCheck },
   { to: '/talent', label: 'Talent Hub', icon: Users },
   { to: '/jobs', label: 'Jobs', icon: Briefcase },
