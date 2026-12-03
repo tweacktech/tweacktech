@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { normalizeImageUrl } from '../lib/image';
-import { readToken } from '../lib/token';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
@@ -14,10 +13,8 @@ import {
   Download,
   GraduationCap,
   LayoutDashboard,
-  Terminal,
   LogOut,
   Menu,
-  MessageCircle,
   Settings,
   User,
   Users,
@@ -29,18 +26,16 @@ import ThemeToggle from './ThemeToggle';
 
 const navLinks = [
   { to: '/courses', label: 'Courses', icon: BookOpen },
-  { to: '/ide', label: 'IDE', icon: Terminal },
-  { to: '/mentors', label: 'Mentors', icon: BadgeCheck },
-  { to: '/talent', label: 'Talent Hub', icon: Users },
-  { to: '/jobs', label: 'Jobs', icon: Briefcase },
   { to: '/blog', label: 'Blog', icon: GraduationCap },
+  { to: '/jobs', label: 'Jobs', icon: Briefcase },
+  { to: '/talent', label: 'Talent Hub', icon: Users },
+  { to: '/mentors', label: 'Mentors', icon: BadgeCheck },
 ];
 
 const Navbar = () => {
   const { user, logout, isAuthenticated, isManagement } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [userOpen, setUserOpen] = useState(false);
-  const [unread, setUnread] = useState(0);
   const [installPrompt, setInstallPrompt] = useState(null);
   const userRef = useRef(null);
   const navigate = useNavigate();
@@ -57,37 +52,6 @@ const Navbar = () => {
     if (window.deferredPrompt) setInstallPrompt(window.deferredPrompt);
     return () => window.removeEventListener('pwa-install-available', handler);
   }, []);
-
-  useEffect(() => {
-    if (!isAuthenticated) {
-      setUnread(0);
-      return undefined;
-    }
-    let cancelled = false;
-    const loadUnread = () => {
-      // Use the shared token reader so sessions that chose not to be remembered
-      // (sessionStorage) still get unread counts.
-      const token = readToken();
-      if (!token) return;
-      fetch(`${process.env.REACT_APP_API_URL || 'http://localhost:5001/api'}/chat/unread-count`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((body) => {
-          if (!cancelled) setUnread(body?.data?.count || 0);
-        })
-        .catch(() => undefined);
-    };
-    loadUnread();
-    const interval = setInterval(loadUnread, 25_000);
-    const onActivity = () => loadUnread();
-    window.addEventListener('tweack:chat-activity', onActivity);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-      window.removeEventListener('tweack:chat-activity', onActivity);
-    };
-  }, [isAuthenticated, user?.id]);
 
   useEffect(() => {
     const onClickOutside = (e) => {
@@ -160,19 +124,6 @@ const Navbar = () => {
             {isAuthenticated ? (
               <>
                 <Link
-                  to="/messages"
-                  className="relative hidden rounded-xl border border-slate-200 p-2 text-slate-500 hover:border-red-300 hover:text-red-600 dark:border-slate-700 dark:text-slate-300 sm:inline-flex"
-                  aria-label="Messages"
-                  title="Messages"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  {unread > 0 && (
-                    <span className="absolute -right-1.5 -top-1.5 grid h-4 min-w-[16px] place-items-center rounded-full bg-red-600 px-1 text-[9px] font-bold text-white">
-                      {unread > 9 ? '9+' : unread}
-                    </span>
-                  )}
-                </Link>
-                <Link
                   to="/dashboard"
                   className="hidden sm:inline-flex btn-primary !px-4 !py-2"
                 >
@@ -222,14 +173,6 @@ const Navbar = () => {
                         </Link>
                         <Link to="/assignments" className="nav-link w-full" role="menuitem">
                           <Award className="h-4 w-4" /> My Assignments
-                        </Link>
-                        <Link to="/messages" className="nav-link w-full" role="menuitem">
-                          <MessageCircle className="h-4 w-4" /> Messages
-                          {unread > 0 && (
-                            <span className="ml-auto rounded-full bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                              {unread}
-                            </span>
-                          )}
                         </Link>
                         <Link to="/calendar" className="nav-link w-full" role="menuitem">
                           <CalendarDays className="h-4 w-4" /> Calendar
@@ -326,9 +269,6 @@ const Navbar = () => {
                   </Link>
                   <Link to="/assignments" className="btn-secondary w-full">
                     <Award className="h-4 w-4" /> My Assignments
-                  </Link>
-                  <Link to="/messages" className="btn-secondary w-full">
-                    <MessageCircle className="h-4 w-4" /> Messages
                   </Link>
                   <Link to="/calendar" className="btn-secondary w-full">
                     <CalendarDays className="h-4 w-4" /> Calendar
