@@ -56,6 +56,7 @@ export const setSeo = ({
   keywords,
   section,
   publishedTime,
+  modifiedTime,
   graph = [],
 } = {}) => {
   if (typeof document === 'undefined') return;
@@ -144,6 +145,12 @@ export const setSeo = ({
         image: pageImage,
         author: { '@type': 'Person', name: pageAuthor },
         isPartOf: { '@id': `${SITE.origin}/#website` },
+        ...(isArticle && publishedTime
+          ? {
+              datePublished: publishedTime,
+              ...(modifiedTime ? { dateModified: modifiedTime } : {}),
+            }
+          : {}),
       },
       ...graph,
     ],

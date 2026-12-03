@@ -177,6 +177,10 @@
         {
           "q": "Can I test a CSS snippet without a full website?",
           "a": "Yes. Paste the rules, press Run and look at the preview. You do not need a repository or a build tool."
+        },
+        {
+          "q": "When should I use an external stylesheet instead of a style block?",
+          "a": "Use a style block while you are experimenting with a few rules, then move finished styles into a separate .css file. An external stylesheet can be cached by the browser, shared by several pages and reviewed as its own change. The CSS IDE gives each file its own tab, so you can keep markup and styling apart while you iterate."
         }
       ]
     },
@@ -198,6 +202,10 @@
         {
           "q": "Will this format or only check my JSON?",
           "a": "Run checks that the file parses and reports the problem location. It does not upload the file to a remote pretty-printer."
+        },
+        {
+          "q": "Why does the IDE point to a line and column for JSON errors?",
+          "a": "JSON is strict: a missing comma, a trailing comma or an unquoted key makes the whole document invalid. The parser reports where it stopped, and the IDE converts that position into a line and column so you can jump straight to the mistake instead of scanning a long file by eye. Fix the reported line, then run again to validate the rest."
         }
       ]
     },
@@ -219,6 +227,10 @@
         {
           "q": "Can I lint a GitHub Actions file here?",
           "a": "You can check that the YAML parses. The IDE does not execute the workflow or talk to GitHub."
+        },
+        {
+          "q": "Why does indentation matter so much in YAML?",
+          "a": "YAML uses indentation instead of braces to describe nesting. Two spaces on one line can change which list or mapping a value belongs to, which is why a tidy editor and a validator are useful. The IDE reports the line and column of a YAML error and shows the parsed object as JSON when the document is valid, so you can see the structure you actually wrote."
         }
       ]
     },
@@ -240,6 +252,10 @@
         {
           "q": "Is this a Markdown viewer or an editor?",
           "a": "Both. You edit the source on the left and press Run to render it. Nothing is posted publicly."
+        },
+        {
+          "q": "Can I use code blocks and tables in Markdown?",
+          "a": "Yes. Fenced code blocks with three backticks keep examples readable, and pipe tables render as real tables in the preview. Headings, links and lists work too. The preview is sanitised before it is displayed, so HTML in a snippet cannot run scripts on the page. Write the Markdown on the left and press Run to see the rendered result on the right."
         }
       ]
     },
@@ -261,6 +277,10 @@
         {
           "q": "Do I need XAMPP to run PHP here?",
           "a": "No. Press Run and the snippet executes on a remote runner. This is not a full web server with a database or file uploads."
+        },
+        {
+          "q": "Can I install PHP extensions in this IDE?",
+          "a": "No. The remote runner provides a standard PHP installation with the common built-in extensions, but it does not let a snippet install packages or change server settings. Keep examples self-contained and use the sample data in the lesson guides. For a project that needs Composer packages, install PHP locally or use a hosted development environment."
         }
       ]
     },
@@ -282,6 +302,10 @@
         {
           "q": "How is this different from go.dev/play?",
           "a": "Both compile Go remotely. This one sits inside TweackTech next to the other language IDEs, with the same file tabs, Problems list and local save."
+        },
+        {
+          "q": "Can a Go snippet import packages from the internet?",
+          "a": "The runner is offline from your snippet's point of view, so stick to the standard library. Imports such as fmt, strings, sort and encoding/json work well and keep the example fast. A module with third-party dependencies should be built in a local Go toolchain, where you control go.mod and the module cache."
         }
       ]
     },
@@ -303,6 +327,10 @@
         {
           "q": "Is this a remote SSH session?",
           "a": "No. It runs the script you wrote and returns the output. It is not a login shell on a server you control."
+        },
+        {
+          "q": "Can the Bash runner install packages?",
+          "a": "No. Each run uses a fresh sandbox with a standard shell and common command-line tools. Write scripts that print, filter text and work with temporary files instead of installing software. If a snippet needs a specific utility that is not present, the console will show a clear command-not-found error and you can rewrite the example with tools that are available."
         }
       ]
     },
@@ -324,6 +352,10 @@
         {
           "q": "Which C standard does it compile?",
           "a": "It uses the public runner's default C compiler settings. Classroom C — stdio, arrays, loops, functions — is what this page is for."
+        },
+        {
+          "q": "Which C libraries can I use in a snippet?",
+          "a": "The standard library is available, including stdio.h, stdlib.h, string.h and math.h. The compiler runs in a clean container, so system-specific headers and third-party libraries are not installed. This makes C examples portable: if it compiles here, it will usually compile on another standard toolchain with the same source file."
         }
       ]
     },
@@ -345,6 +377,10 @@
         {
           "q": "Can I compile C++ on a Chromebook or a phone?",
           "a": "Yes, as long as the browser can reach the runner. You do not install g++ or Visual Studio."
+        },
+        {
+          "q": "Which C++ features does the runner support?",
+          "a": "The runner uses a modern GCC compiler, so vectors, strings, iterators, lambdas and standard algorithms are available without extra setup. Keep each example in one file unless you specifically want to practise separate compilation. Compiler diagnostics include file and line numbers, and the IDE shows them in the Problems tab so you can jump to the error."
         }
       ]
     },
@@ -366,6 +402,10 @@
         {
           "q": "Why is the class called Main?",
           "a": "The remote runner looks for Main as the entry point. Name the public class Main so the program starts."
+        },
+        {
+          "q": "What do I need to know about Java class names here?",
+          "a": "A public class must match the file name used by the runner. The starter uses Main, so keep that name unless you change both the class and the file. Use main(String[] args) as the entry point and print with System.out. Compiler errors include a line number, which the IDE turns into a clickable problem."
         }
       ]
     },
@@ -387,6 +427,10 @@
         {
           "q": "Do I need the .NET SDK?",
           "a": "Not for this page. The runner compiles the file. You still want the SDK locally when you start a real project."
+        },
+        {
+          "q": "Which C# features should I stick to in the IDE?",
+          "a": "Keep snippets to one file with a class and a Main method. The runtime supports core language features and the standard library, but a full project with NuGet packages or multiple assemblies belongs in a local development environment. This keeps runs fast and makes compiler errors easy to map back to a specific line."
         }
       ]
     },
@@ -408,6 +452,10 @@
         {
           "q": "Can I run a Rails app here?",
           "a": "No. This is a single Ruby script. It is not a Rails server, a database or a gem bundle."
+        },
+        {
+          "q": "Can I install Ruby gems in the IDE?",
+          "a": "No. The runner provides a standard Ruby installation without gem installation. Examples should use the standard library — arrays, hashes, enumerable methods and string helpers cover most teaching cases. If you need a gem, run that script locally where you can manage a Gemfile and install dependencies deliberately."
         }
       ]
     },
@@ -429,6 +477,10 @@
         {
           "q": "Is this the same as the official Rust playground?",
           "a": "It also compiles remotely. Here the editor matches the other TweackTech IDEs: several files, a Problems list, and the code saved in this browser."
+        },
+        {
+          "q": "Can a Rust snippet use external crates?",
+          "a": "Not in the IDE. The runner compiles a single file with the standard library, which is enough to teach ownership, borrowing, enums, iterators and error handling. For code that needs serde, tokio or another crate, use a local Cargo project. Compiler diagnostics from rustc include precise line numbers and the IDE shows them as clickable problems."
         }
       ]
     }

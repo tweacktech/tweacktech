@@ -14,6 +14,46 @@ const fs = require('fs');
 const path = require('path');
 
 const ideCatalog = require('../src/data/ide-seo.json');
+
+/** SoftwareApplication + FAQ nodes, matching src/lib/ideCatalog.js. */
+const ideGraphFor = (page) => {
+  const url = `${SITE_URL}${page.path}`;
+  const nodes = [
+    {
+      '@type': 'SoftwareApplication',
+      '@id': `${url}#app`,
+      name: page.h1,
+      applicationCategory: 'DeveloperApplication',
+      applicationSubCategory: 'Online IDE',
+      operatingSystem: 'Web',
+      url,
+      description: page.description,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      publisher: { '@id': `${SITE_URL}/#organization` },
+    },
+  ];
+  if (page.faq?.length) {
+    nodes.push({
+      '@type': 'FAQPage',
+      '@id': `${url}#faq`,
+      url,
+      mainEntity: page.faq.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: { '@type': 'Answer', text: item.a },
+      })),
+    });
+  }
+  return nodes;
+};
+
+const idePageFor = (pathname) => {
+  if (pathname === '/ide') return { ...ideCatalog.hub, path: '/ide' };
+  if (!pathname.startsWith('/ide/')) return null;
+  const id = pathname.slice('/ide/'.length).replace(/\/$/, '');
+  const page = ideCatalog.languages.find((item) => item.id === id);
+  return page ? { ...page, path: `/ide/${id}` } : null;
+};
 const ROOT = path.resolve(__dirname, '..');
 const BUILD = path.join(ROOT, 'build');
 
@@ -401,10 +441,29 @@ const buildRoutes = async () => {
     ['/privacy', 'Privacy Policy - TweackTech', 'How TweackTech collects, uses and protects your information.'],
     ['/terms', 'Terms of Service - TweackTech', 'The rules for using the TweackTech learning platform and talent hub.'],
     ['/cookies', 'Cookie Policy - TweackTech', 'What TweackTech stores in your browser and why.'],
-    ['/ide', 'Free Code IDE - Run Code in Your Browser | TweackTech', 'Write and run JavaScript, TypeScript, Python, SQL, HTML and CSS for free in your browser. No account or payment required.'],
   ].forEach(([path, title, description]) =>
     routes.push({ path, seo: { title, description, url: path } }),
   );
+
+  // IDE hub and one crawlable, language-specific page per runner. Each page
+  // gets SoftwareApplication + FAQ structured data, not just generic metadata.
+  const ideSeo = (page) => ({
+    title: page.title,
+    description: page.description,
+    keywords: page.keywords,
+    url: page.path,
+    graph: ideGraphFor(page),
+  });
+  routes.push({
+    path: '/ide',
+    seo: ideSeo({ ...ideCatalog.hub, path: '/ide' }),
+  });
+  ideCatalog.languages.forEach((language) => {
+    routes.push({
+      path: `/ide/${language.id}`,
+      seo: ideSeo({ ...language, path: `/ide/${language.id}` }),
+    });
+  });
 
   return {
     routes,
@@ -460,14 +519,15 @@ const writeSitemap = (routes) => {
     '/contact', '/support', '/testimonials', '/faq', '/privacy', '/terms', '/cookies',
   ];
   // Only submit pages a stranger can learn from. Marketplace listings,
-  // profiles, lessons and the IDE are thin or task pages and hurt quality
-  // signals when they dominate the sitemap.
+  // profiles and lessons stay out; the IDE now has real per-language guides.
   const indexable = [
     /^\/$/,
     /^\/courses\/?$/,
     /^\/courses\/[^/]+\/?$/,
     /^\/blog\/?$/,
     /^\/blog\/[^/]+\/?$/,
+    /^\/ide\/?$/,
+    /^\/ide\/[^/]+\/?$/,
     /^\/(about|contact|support|faq|privacy|terms|cookies)\/?$/,
   ];
   const paths = [...new Set([...staticPaths, ...routes.map((route) => route.path)])].filter(
@@ -577,6 +637,34 @@ const card = (title, description, meta = '') =>
   )}</h3>${description ? `<p class="pr-lead" style="margin:0;font-size:14px">${esc(plain(description))}</p>` : ''}${
     meta ? `<p class="pr-meta" style="margin:6px 0 0;font-size:13px">${esc(meta)}</p>` : ''
   }</article>`;
+
+// The IDE article is rendered from the same catalog the React page uses, so
+// crawlers and humans see the same language-specific guide.
+const ideArticle = (page) => {
+  const languageLinks = ideCatalog.languages
+    .map(
+      (item) =>
+        `<a href="/ide/${item.id}" style="display:inline-block;margin:0 8px 8px 0;padding:6px 12px;border:1px solid #cbd5e1;border-radius:999px;font-size:13px;text-decoration:none">${esc(
+          item.label,
+        )} IDE</a>`,
+    )
+    .join('');
+  return article(page.h1, page.intro, [
+    ['What you can do here', list(page.points || [])],
+    ['Choose a language', `<p style="margin:0 0 10px">Each language opens in the same editor. Browser runners need no server; compiled languages use a free remote runner.</p>${languageLinks}`],
+    [
+      'Questions',
+      (page.faq || [])
+        .map(
+          (item) =>
+            `<div style="margin-bottom:14px"><h3 style="font-size:16px;margin:0 0 4px">${esc(
+              item.q,
+            )}</h3><p style="margin:0">${esc(item.a)}</p></div>`,
+        )
+        .join(''),
+    ],
+  ]);
+};
 
 const staticContent = (path, data) => {
   const {
@@ -753,48 +841,9 @@ const staticContent = (path, data) => {
     );
   }
 
-  if (path === '/ide') {
-    return article(
-      'Free code IDE — write and run code in your browser',
-      'A free multi-file IDE for everyone. Create as many files as you need, switch between them with tabs, run 18 languages and click an error to jump straight to the reported line.',
-      [
-        [
-          'A real code workspace',
-          list([
-            'The file explorer and tab bar let you create, rename and switch files such as page.py, page1.py and page.js.',
-            'Every file remembers its own language, code and extension, and the workspace is saved in your browser.',
-            'Run with Ctrl+Enter, then read stdout, stderr and a Problems list with file name, line and column.',
-            'Click a problem to jump to that exact line in the editor. Error lines are highlighted in the gutter.',
-            'Reload is deliberately blocked while the IDE is open; use Exit IDE when you are finished.',
-          ]),
-        ],
-        [
-          'Languages that run in your browser',
-          list([
-            'JavaScript runs in an isolated sandbox with console output and line-numbered stack traces.',
-            'TypeScript is compiled in the browser, reports compiler diagnostics and then runs as JavaScript.',
-            'Python runs through Pyodide (WebAssembly) with traceback lines from your own file.',
-            'SQL queries run against sample students, courses and enrollments tables using sql.js.',
-            'JSON and YAML are validated with precise positions; HTML, CSS and Markdown render in a live preview.',
-          ]),
-        ],
-        [
-          'Languages that run on a free remote runner',
-          paragraph(
-            'PHP, Go, Bash, C, C++, Java, C#, Ruby and Rust need a real compiler or shell. The IDE sends them to Judge0 CE, a free public code runner, and brings stdout, stderr and compiler errors — with line numbers where the toolchain reports them — back into the same console.',
-          ),
-        ],
-        [
-          'How to use the IDE',
-          list([
-            'Open a starter file or choose New file and pick a language.',
-            'Edit it, or double-click a file name to rename it.',
-            'Press Run (Ctrl+Enter) and inspect the Console or Problems tab.',
-            'Click any problem to jump to the line, then fix it and run again.',
-          ]),
-        ],
-      ],
-    );
+  if (path.startsWith('/ide')) {
+    const page = idePageFor(path);
+    return page ? ideArticle(page) : article('Free online IDE', 'Open the IDE to choose a language.', []);
   }
 
   if (path === '/blog') {

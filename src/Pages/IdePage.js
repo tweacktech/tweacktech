@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 import IdeWorkspace from '../Component/IdeWorkspace';
 import { useSeo } from '../Component/useSeo';
@@ -9,9 +9,29 @@ import { getIdePage, ideGraph, ideLanguages } from '../lib/ideCatalog';
  * Free in-browser IDE. The editor fills the first screen. The article under it
  * is real page content for visitors and for search engines looking for an IDE.
  */
+const GUIDE_KEY = 'tweack-ide-guide-open';
+
 const IdePage = () => {
   const { language } = useParams();
   const page = getIdePage(language);
+  // The guide is visible for first-time visitors and crawlers. Once a reader
+  // hides it, the choice sticks so the editor keeps the full screen.
+  const [guideOpen, setGuideOpen] = useState(() => {
+    try {
+      return localStorage.getItem(GUIDE_KEY) !== 'closed';
+    } catch {
+      return true;
+    }
+  });
+
+  const setGuide = (open) => {
+    setGuideOpen(open);
+    try {
+      localStorage.setItem(GUIDE_KEY, open ? 'open' : 'closed');
+    } catch {
+      /* storage may be unavailable */
+    }
+  };
 
   useSeo(
     page
@@ -32,6 +52,19 @@ const IdePage = () => {
       <div className="h-[100dvh]">
         <IdeWorkspace initialLanguage={page.languageId} heading={page.h1} />
       </div>
+
+      <div className="border-t border-slate-800 bg-slate-950 px-5 py-2 text-center">
+        <button
+          type="button"
+          onClick={() => setGuide(!guideOpen)}
+          className="text-xs font-semibold text-slate-300 hover:text-white"
+          aria-expanded={guideOpen}
+        >
+          {guideOpen ? 'Hide this guide and keep the full-screen IDE' : 'Show the IDE guide'}
+        </button>
+      </div>
+
+      {guideOpen && (
       <article className="border-t border-slate-800 bg-white text-slate-800 dark:bg-slate-950 dark:text-slate-200">
         <div className="mx-auto max-w-3xl px-5 py-12">
           <p className="text-xs font-bold uppercase tracking-widest text-red-600">TweackTech IDE</p>
@@ -94,8 +127,17 @@ const IdePage = () => {
             </Link>
             . Lessons include the same kind of runnable examples, plus quizzes and a certificate.
           </p>
+
+          <button
+            type="button"
+            onClick={() => setGuide(false)}
+            className="mt-10 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:border-red-500 hover:text-red-600 dark:border-slate-700 dark:text-slate-200"
+          >
+            Done reading — hide this guide
+          </button>
         </div>
       </article>
+      )}
     </>
   );
 };

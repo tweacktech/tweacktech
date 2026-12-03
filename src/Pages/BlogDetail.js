@@ -40,11 +40,12 @@ const BlogDetail = () => {
     image: post?.featuredImage || '/icon-512.png',
     url: `/blog/${slug}`,
     type: 'article',
-    author: post?.author
-      ? `${post.author.firstName || ''} ${post.author.lastName || ''} · Meyor Dari`
-      : 'Meyor Dari',
+    author:
+      [post?.author?.firstName, post?.author?.lastName].filter(Boolean).join(' ').trim() ||
+      'Meyor Dari',
     section: 'Tech insights',
-    publishedTime: post?.createdAt,
+    publishedTime: post?.publishedAt || post?.createdAt,
+    modifiedTime: post?.updatedAt,
     keywords: `${post?.title || ''}, TweackTech blog, tech articles, Meyor Dari, programming tutorials`,
   });
 

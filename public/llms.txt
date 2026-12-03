@@ -5,6 +5,11 @@
 ## Learn
 
 - [Free online IDE](https://tweacktech.vercel.app/ide): a browser IDE for JavaScript, Python, TypeScript, SQL, HTML, CSS, Java, C, C++, Go, PHP, Ruby and Rust. No account.
+- [JavaScript IDE](https://tweacktech.vercel.app/ide/javascript): run JavaScript and read stack traces in the browser.
+- [Python IDE](https://tweacktech.vercel.app/ide/python): run Python with Pyodide and see traceback lines.
+- [SQL IDE](https://tweacktech.vercel.app/ide/sql): practise queries against sample tables.
+- [Rust IDE](https://tweacktech.vercel.app/ide/rust): compile Rust snippets and map errors to lines.
+- [HTML IDE](https://tweacktech.vercel.app/ide/html): write documents with a live preview.
 - [Courses](https://tweacktech.vercel.app/courses): the full catalogue of beginner, intermediate and advanced tech courses.
 - [Student stories](https://tweacktech.vercel.app/testimonials): testimonies from learners who completed courses.
 - [Blog](https://tweacktech.vercel.app/blog): guides and career articles for developers.
