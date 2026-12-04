@@ -9,6 +9,7 @@
     "axios": "^1.7.8",
     "dompurify": "^3.4.17",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.1",
     "lucide-react": "^0.462.0",
     "pusher-js": "^8.6.0",
     "qrcode": "^1.5.4",

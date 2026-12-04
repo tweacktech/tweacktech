@@ -199,6 +199,7 @@ model User {
   attendanceRecords AttendanceRecord[] @relation("AttendanceStudent")
   markedAttendance  AttendanceRecord[] @relation("AttendanceMentor")
   testimonials      Testimonial[]      @relation("TestimonialAuthor")
+  ideProjects       IdeProject[]
 
   @@index([email])
   @@index([role])
@@ -871,6 +872,23 @@ model Notification {
 
   @@index([userId, readAt])
   @@index([createdAt])
+}
+
+// A saved project in the browser IDE. `nodes` is a flat tree of folders and
+// text files so a project round-trips without a second table per file.
+model IdeProject {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  template  String   @default("starter")
+  nodes     Json
+  fileCount Int      @default(0)
+  byteSize  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, updatedAt])
 }
 
 model CurrencyRate {

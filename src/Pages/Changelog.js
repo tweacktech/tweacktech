@@ -6,6 +6,19 @@ import schema from '../lib/schema';
 
 const releases = [
   {
+    version: '2026.12.4',
+    date: '4 December 2026',
+    title: 'Project workspaces, folders and cloud save in the IDE',
+    items: [
+      'The browser IDE now works in projects. Every project has a folder tree, nested files, open tabs, quick open with Ctrl+P, inline rename, drag-and-drop moves and right-click actions.',
+      'New projects can start from a linked HTML/CSS/JavaScript website, a multi-file Python project, a CommonJS JavaScript app, TypeScript, SQL practice or a single runnable file.',
+      'HTML previews inline linked local stylesheets and scripts, Python runners load sibling modules, and JavaScript projects resolve require() across the project tree.',
+      'Projects can be imported from a ZIP, a folder, loose text files, a JSON export or the older browser workspace, and exported as JSON or ZIP.',
+      'Signed-in learners keep up to 40 projects in their account and can carry browser projects across after signing in. Guests keep up to 12 projects in this browser.',
+      'Autosave now reports a clear save state, retries failed cloud saves and flushes pending edits when the tab is hidden.',
+    ],
+  },
+  {
     version: '2026.12.2',
     date: '2 December 2026',
     title: 'Verifiable credentials, public syllabi and a recognition page',

@@ -36,6 +36,7 @@ import { MentorsModule } from './mentors/mentors.module';
 import { AiModule } from './ai/ai.module';
 import { TestimonialsModule } from './testimonials/testimonials.module';
 import { DeadlinesModule } from './deadlines/deadlines.module';
+import { IdeModule } from './ide/ide.module';
 
 @Module({
   imports: [
@@ -86,6 +87,7 @@ import { DeadlinesModule } from './deadlines/deadlines.module';
     AiModule,
     TestimonialsModule,
     DeadlinesModule,
+    IdeModule,
     SeedersModule,
   ],
   providers: [

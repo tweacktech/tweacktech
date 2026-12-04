@@ -1,72 +1,82 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
-  FileCode2,
+  Cloud,
+  CloudOff,
+  FilePlus2,
+  FolderGit2,
+  FolderPlus,
+  HardDrive,
+  HelpCircle,
   Loader2,
+  PanelLeft,
   Play,
-  Plus,
-  RotateCcw,
+  Search,
   Terminal,
   X,
 } from 'lucide-react';
-import {
-  LANGUAGES,
-  LANGUAGE_BY_ID,
-  getLanguage,
-  newFile,
-  nextFileName,
-  renameExtension,
-} from '../lib/ideLanguages';
+import { useAuth } from '../AuthContext';
+import { LANGUAGES, getLanguage, renameExtension } from '../lib/ideLanguages';
 import { runFile } from '../lib/ideRunner';
+import { highlightLines, tokenColor } from '../lib/ideHighlight';
+import {
+  IDE_LIMITS,
+  addFile,
+  addFolder,
+  cloneProject,
+  createProject,
+  descendantsOf,
+  downloadNode,
+  downloadProjectJson,
+  downloadProjectZip,
+  duplicateNode,
+  loadLocalProjects,
+  moveNode,
+  nextFileInFolder,
+  nodePath,
+  normalizeProject,
+  projectProblems,
+  projectSummary,
+  readActiveProjectId,
+  readImportedIds,
+  readProjectUiState,
+  rememberImportedIds,
+  removeNode,
+  renameNode,
+  saveLocalProjects,
+  writeActiveProjectId,
+  writeProjectUiState,
+} from '../lib/ideProjects';
+import {
+  createCloudProject,
+  deleteCloudProject,
+  getCloudProject,
+  listCloudProjects,
+  projectErrorMessage,
+  updateCloudProject,
+} from '../lib/ideCloud';
+import FileTree from './ide/FileTree';
+import ImportDialog from './ide/ImportDialog';
+import NodeMenu from './ide/NodeMenu';
+import ProjectMenu from './ide/ProjectMenu';
+import QuickOpen from './ide/QuickOpen';
+import {
+  ConfirmDialog,
+  NewFileDialog,
+  NewFolderDialog,
+  NewProjectDialog,
+  RenameProjectDialog,
+} from './ide/ProjectDialogs';
 
-const STORAGE_KEY = 'tweack-ide-workspace-v1';
 const LINE_HEIGHT = 24;
-
-const MODE_GROUPS = [
-  { mode: 'browser', label: 'Runs in your browser', hint: 'Sandbox, WebAssembly or parser' },
-  { mode: 'preview', label: 'Live preview', hint: 'Rendered when you press Run' },
-  { mode: 'remote', label: 'Free remote runner', hint: 'Compiler or shell on Judge0 CE' },
-];
 
 // Injected into HTML previews so script errors can be reported with a line
 // number. Kept on one line to make the offset calculation trivial.
 const PREVIEW_HOOK = `<script>(function(){window.addEventListener('error',function(e){parent.postMessage({source:'tweack-ide-preview',message:e.message,line:e.lineno,column:e.colno},'*');return true;});window.addEventListener('unhandledrejection',function(e){parent.postMessage({source:'tweack-ide-preview',message:String(e.reason),line:1,column:1},'*');});})();</script>`;
-
-const loadWorkspace = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-    const files = Array.isArray(saved?.files)
-      ? saved.files
-          .filter(
-            (file) =>
-              file &&
-              typeof file.id === 'string' &&
-              typeof file.name === 'string' &&
-              typeof file.code === 'string' &&
-              getLanguage(file.language).id === file.language,
-          )
-          .map((file) => ({
-            id: file.id,
-            name: file.name,
-            language: file.language,
-            code: file.code,
-          }))
-      : [];
-    if (files.length) {
-      const activeId = files.some((file) => file.id === saved.activeId)
-        ? saved.activeId
-        : files[0].id;
-      return { files, activeId };
-    }
-  } catch {
-    /* storage unavailable or corrupt */
-  }
-  const first = newFile('javascript');
-  return { files: [first], activeId: first.id };
-};
 
 const injectHook = (html) => {
   const head = /<head[^>]*>/i.exec(html);
@@ -88,21 +98,63 @@ const injectHook = (html) => {
   return { doc: `${PREVIEW_HOOK}\n${html}`, offset: 1 };
 };
 
-/**
- * A keyboard-first, multi-file code workspace. Files are kept in localStorage
- * so work survives a crash, and a beforeunload guard keeps an accidental
- * refresh from silently starting a new session.
- */
-const ensureLanguage = (current, languageId) => {
-  if (!languageId || !LANGUAGE_BY_ID[languageId]) return current;
-  const existing = current.files.find((file) => file.language === languageId);
-  if (existing) return { ...current, activeId: existing.id };
-  const file = newFile(languageId, current.files);
-  return { files: [file, ...current.files], activeId: file.id };
+const firstFile = (nodes) => (nodes || []).find((node) => node.kind === 'file');
+
+const pendingLocalCount = (userId) => {
+  if (!userId) return 0;
+  const imported = readImportedIds(userId);
+  return loadLocalProjects().filter((project) => !imported.has(project.id)).length;
 };
 
-const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) => {
-  const [workspace, setWorkspace] = useState(() => ensureLanguage(loadWorkspace(), initialLanguage));
+const relativeProjectName = (name, projects) => {
+  const used = new Set(projects.map((project) => project.name.toLowerCase()));
+  if (!used.has(name.toLowerCase())) return name;
+  let index = 2;
+  while (used.has(`${name} ${index}`.toLowerCase())) index += 1;
+  return `${name} ${index}`;
+};
+
+/**
+ * Project-based code workspace.
+ *
+ * Guests keep projects in localStorage. Signed-in learners get the same
+ * folders and files, saved through /api/ide/projects so they can open the IDE
+ * on another device. Editing, switching and previewing stay available without
+ * an account; the cloud only adds durability and sync.
+ */
+const IdeWorkspace = ({
+  initialLanguage = null,
+  heading = 'Free online IDE',
+  guideOpen: guideOpenProp,
+  onToggleGuide,
+}) => {
+  const { user, api, isAuthenticated, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [localGuideOpen, setLocalGuideOpen] = useState(false);
+  const guideOpen = guideOpenProp ?? localGuideOpen;
+  const setGuideOpenState = useCallback(
+    (open) => {
+      if (onToggleGuide) onToggleGuide(open);
+      else setLocalGuideOpen(open);
+    },
+    [onToggleGuide],
+  );
+
+  const [project, setProject] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [scope, setScope] = useState('guest');
+  const [scopeCloudLimits, setCloudLimits] = useState({});
+  const [bootError, setBootError] = useState('');
+  const [bootLoading, setBootLoading] = useState(true);
+  const [bootNonce, setBootNonce] = useState(0);
+  const [loadingProject, setLoadingProject] = useState(false);
+  const [saveState, setSaveState] = useState('local');
+  const [syncError, setSyncError] = useState('');
+  const [localPending, setLocalPending] = useState(0);
+  const [notice, setNotice] = useState(null);
+
   const [output, setOutput] = useState([]);
   const [diagnostics, setDiagnostics] = useState([]);
   const [preview, setPreview] = useState(null);
@@ -110,36 +162,380 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
   const [running, setRunning] = useState(false);
   const [status, setStatus] = useState('Ready');
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
-  const [renaming, setRenaming] = useState(null);
-  const [newFileOpen, setNewFileOpen] = useState(false);
-  const [newLanguage, setNewLanguage] = useState('javascript');
-  const [newName, setNewName] = useState('');
-  const [nameTouched, setNameTouched] = useState(false);
   const [tab, setTab] = useState('console');
-  const [filesOpen, setFilesOpen] = useState(false);
   const [resultsOpen, setResultsOpen] = useState(true);
+
+  const [expanded, setExpanded] = useState(() => new Set());
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [explorerOpen, setExplorerOpen] = useState(true);
+  const [contextMenu, setContextMenu] = useState(null);
+  const [renamingId, setRenamingId] = useState(null);
+  const [projectMenuOpen, setProjectMenuOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [newProjectOpen, setNewProjectOpen] = useState(false);
+  const [renameProjectOpen, setRenameProjectOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [newFileOpen, setNewFileOpen] = useState(false);
+  const [newFileParent, setNewFileParent] = useState(null);
+  const [newFileLanguage, setNewFileLanguage] = useState('javascript');
+  const [newFileName, setNewFileName] = useState('');
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderParent, setNewFolderParent] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+
   const editorRef = useRef(null);
+  const highlightedPreRef = useRef(null);
   const outputRef = useRef(null);
   const previewToken = useRef(Math.random().toString(36).slice(2));
+  const projectRef = useRef(null);
+  const projectsRef = useRef([]);
+  const scopeRef = useRef('guest');
+  const savedProjectRef = useRef(null);
+  const saveTimerRef = useRef(null);
+  const saveChainRef = useRef(Promise.resolve());
+  const initialLanguageRef = useRef(initialLanguage);
 
-  const { files, activeId } = workspace;
-  const active = files.find((file) => file.id === activeId) || files[0];
+  useEffect(() => {
+    projectRef.current = project;
+  }, [project]);
+
+  useEffect(() => {
+    projectsRef.current = projects;
+  }, [projects]);
+
+  const active = project?.nodes.find((node) => node.id === project.activeId) || firstFile(project?.nodes);
   const language = getLanguage(active?.language);
+  const projectLimit =
+    scope === 'cloud'
+      ? Number(scopeCloudLimits.projects) || IDE_LIMITS.projects
+      : IDE_LIMITS.localProjects;
+
+  /* ---------------------------------------------------------------------- */
+  /* Loading projects                                                        */
+  /* ---------------------------------------------------------------------- */
+
+  const adoptProject = useCallback((raw) => {
+    const ui = readProjectUiState(raw?.id);
+    const next = normalizeProject({
+      ...raw,
+      activeId: ui?.activeId || raw?.activeId,
+      openIds: ui?.openIds?.length ? ui.openIds : raw?.openIds,
+    });
+    projectRef.current = next;
+    savedProjectRef.current = next;
+    setProject(next);
+    setExpanded(
+      new Set(next.nodes.filter((node) => node.kind === 'folder').map((node) => node.id)),
+    );
+    writeActiveProjectId(next.id);
+    writeProjectUiState(next.id, { activeId: next.activeId, openIds: next.openIds });
+    setSaveState(scopeRef.current === 'guest' ? 'local' : 'saved');
+    setSyncError('');
+    setOutput([]);
+    setDiagnostics([]);
+    setPreview(null);
+    setStatus('Ready');
+    setTab('console');
+    setRenamingId(null);
+    setContextMenu(null);
+    setSidebarOpen(false);
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(workspace));
-    } catch {
-      /* storage may be full or unavailable */
+    if (authLoading) return undefined;
+    let cancelled = false;
+
+    const boot = async () => {
+      setBootLoading(true);
+      setBootError('');
+      try {
+        if (isAuthenticated) {
+          const payload = await listCloudProjects(api);
+          if (cancelled) return;
+          let summaries = payload.projects;
+          setCloudLimits(payload.limits || {});
+
+          const local = loadLocalProjects();
+          const imported = readImportedIds(user?.id);
+          const pending = local.filter((item) => !imported.has(item.id));
+
+          // First sign-in with an empty account: carry browser projects over
+          // instead of showing an empty workspace.
+          if (!summaries.length && pending.length) {
+            const limit = Number(payload.limits?.projects) || IDE_LIMITS.projects;
+            const moved = [];
+            for (const draft of pending.slice(0, limit)) {
+              try {
+                await createCloudProject(api, draft);
+                moved.push(draft.id);
+              } catch {
+                break;
+              }
+            }
+            if (moved.length) {
+              rememberImportedIds(user?.id, moved);
+              const refreshed = await listCloudProjects(api);
+              if (cancelled) return;
+              summaries = refreshed.projects;
+              setCloudLimits(refreshed.limits || {});
+              setNotice({
+                tone: 'success',
+                text: `Moved ${moved.length} browser project${moved.length === 1 ? '' : 's'} into your account.`,
+              });
+            }
+          }
+
+          scopeRef.current = 'cloud';
+          setScope('cloud');
+          setProjects(summaries);
+          setLocalPending(pendingLocalCount(user?.id));
+
+          if (!summaries.length) {
+            const draft = createProject({
+              template: 'starter',
+              language: initialLanguageRef.current || 'javascript',
+            });
+            const created = await createCloudProject(api, draft);
+            if (cancelled) return;
+            const next = normalizeProject(created);
+            setProjects([projectSummary(next)]);
+            adoptProject(next);
+          } else {
+            const preferred = readActiveProjectId();
+            const target = summaries.find((item) => item.id === preferred) || summaries[0];
+            const full = await getCloudProject(api, target.id);
+            if (cancelled) return;
+            adoptProject(full);
+          }
+        } else {
+          let local = loadLocalProjects();
+          if (!local.length) {
+            const draft = createProject({
+              template: 'starter',
+              language: initialLanguageRef.current || 'javascript',
+            });
+            saveLocalProjects([draft]);
+            local = [draft];
+          }
+          scopeRef.current = 'guest';
+          setScope('guest');
+          setCloudLimits({});
+          setProjects(local.map(projectSummary));
+          setLocalPending(0);
+          const preferred = readActiveProjectId();
+          adoptProject(local.find((item) => item.id === preferred) || local[0]);
+        }
+      } catch (error) {
+        if (!cancelled) setBootError(projectErrorMessage(error));
+      } finally {
+        if (!cancelled) setBootLoading(false);
+      }
+    };
+
+    boot();
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, isAuthenticated, user?.id, api, bootNonce, adoptProject]);
+
+  // Follow a language link such as /ide/python while the workspace is open.
+  useEffect(() => {
+    if (!initialLanguage || initialLanguageRef.current === initialLanguage) return;
+    initialLanguageRef.current = initialLanguage;
+    const current = projectRef.current;
+    if (!current) return;
+    const existing = current.nodes.find(
+      (node) => node.kind === 'file' && node.language === initialLanguage,
+    );
+    if (existing) {
+      setProject((prev) =>
+        prev
+          ? {
+              ...prev,
+              activeId: existing.id,
+              openIds: prev.openIds.includes(existing.id)
+                ? prev.openIds
+                : [...prev.openIds, existing.id].slice(-8),
+            }
+          : prev,
+      );
+      return;
     }
-  }, [workspace]);
-
-  useEffect(() => {
-    if (!initialLanguage) return;
-    setWorkspace((prev) => ensureLanguage(prev, initialLanguage));
+    const { nodes, file } = addFile(current.nodes, { language: initialLanguage });
+    setProject((prev) =>
+      prev
+        ? {
+            ...prev,
+            nodes,
+            activeId: file.id,
+            openIds: [...prev.openIds, file.id].slice(-8),
+            updatedAt: new Date().toISOString(),
+          }
+        : prev,
+    );
   }, [initialLanguage]);
 
-  // Focus mode: the workspace stays put until Exit IDE is used.
+  // Keep the active file's folder chain open, including files chosen with
+  // quick open or reached from a run diagnostic.
+  useEffect(() => {
+    const current = projectRef.current;
+    if (!current?.activeId) return;
+    const byId = new Map(current.nodes.map((node) => [node.id, node]));
+    let node = byId.get(current.activeId);
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      let changed = false;
+      while (node?.parentId) {
+        if (!next.has(node.parentId)) {
+          next.add(node.parentId);
+          changed = true;
+        }
+        node = byId.get(node.parentId);
+      }
+      return changed ? next : prev;
+    });
+  }, [project?.activeId, project?.id]);
+
+  const projectId = project?.id;
+  const projectActiveId = project?.activeId;
+  const projectOpenIds = project?.openIds;
+
+  useEffect(() => {
+    if (!projectId) return;
+    writeActiveProjectId(projectId);
+    writeProjectUiState(projectId, {
+      activeId: projectActiveId,
+      openIds: projectOpenIds,
+    });
+  }, [projectId, projectActiveId, projectOpenIds]);
+
+  useEffect(() => {
+    if (outputRef.current) outputRef.current.scrollTop = outputRef.current.scrollHeight;
+  }, [output, tab]);
+
+  useEffect(() => {
+    if (!notice) return undefined;
+    const timer = setTimeout(() => setNotice(null), 4800);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  useEffect(() => {
+    if (!projectMenuOpen || !isAuthenticated || !user?.id) return;
+    setLocalPending(pendingLocalCount(user.id));
+  }, [projectMenuOpen, isAuthenticated, user?.id]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Autosave and cloud sync                                                 */
+  /* ---------------------------------------------------------------------- */
+
+  const persistProject = useCallback(
+    async (snapshot) => {
+      if (!snapshot) return true;
+      const problem = projectProblems(snapshot);
+      if (problem) {
+        setSyncError(problem);
+        setSaveState('error');
+        return false;
+      }
+
+      if (scopeRef.current === 'guest') {
+        const local = loadLocalProjects();
+        const next = [...local.filter((item) => item.id !== snapshot.id), snapshot];
+        if (!saveLocalProjects(next)) {
+          setSyncError('This browser could not store the project. Free some space and try again.');
+          setSaveState('error');
+          return false;
+        }
+        savedProjectRef.current = snapshot;
+        setProjects(next.map(projectSummary));
+        setSyncError('');
+        if (projectRef.current === snapshot) setSaveState('local');
+        return true;
+      }
+
+      setSaveState('saving');
+      try {
+        const saved = await updateCloudProject(api, snapshot.id, snapshot);
+        savedProjectRef.current = snapshot;
+        setSyncError('');
+        setProjects((prev) =>
+          prev.map((item) => (item.id === saved.id ? projectSummary(saved) : item)),
+        );
+        if (projectRef.current === snapshot) setSaveState('saved');
+        return true;
+      } catch (error) {
+        setSyncError(projectErrorMessage(error));
+        setSaveState('error');
+        return false;
+      }
+    },
+    [api],
+  );
+
+  const enqueueSave = useCallback(
+    (snapshot) => {
+      saveChainRef.current = saveChainRef.current
+        .catch(() => {})
+        .then(() => persistProject(snapshot))
+        .catch(() => {});
+    },
+    [persistProject],
+  );
+
+  const saveNow = useCallback(async () => {
+    if (saveTimerRef.current) {
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = null;
+    }
+    const snapshot = projectRef.current;
+    if (!snapshot) return true;
+    const run = saveChainRef.current
+      .catch(() => true)
+      .then(() => persistProject(snapshot));
+    saveChainRef.current = run.catch(() => {});
+    return run.catch(() => false);
+  }, [persistProject]);
+
+  useEffect(() => {
+    if (!project) return undefined;
+    if (project === savedProjectRef.current) return undefined;
+    setSaveState(scope === 'guest' ? 'local' : 'dirty');
+    const snapshot = project;
+    const delay = scope === 'guest' ? 350 : 1100;
+    const timer = setTimeout(() => {
+      saveTimerRef.current = null;
+      enqueueSave(snapshot);
+    }, delay);
+    saveTimerRef.current = timer;
+    return () => {
+      clearTimeout(timer);
+      if (saveTimerRef.current === timer) saveTimerRef.current = null;
+    };
+  }, [project, scope, enqueueSave]);
+
+  // Save once more when the tab is hidden (closing, switching apps). The
+  // request may not finish if the tab is being destroyed, but it usually does.
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden' && projectRef.current) {
+        saveNow();
+      }
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    return () => document.removeEventListener('visibilitychange', onHidden);
+  }, [saveNow]);
+
+  // Explorer means the inline sidebar on desktop and the slide-over on phones.
+  const toggleExplorer = useCallback(() => {
+    const mobile =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 639px)').matches;
+    if (mobile) setSidebarOpen((open) => !open);
+    else setExplorerOpen((open) => !open);
+  }, []);
+
+  // Study mode: the workspace stays put until Exit IDE is used.
   useEffect(() => {
     const blockRefresh = (event) => {
       const key = String(event.key || '').toLowerCase();
@@ -161,148 +557,613 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
   }, []);
 
   useEffect(() => {
-    if (outputRef.current) outputRef.current.scrollTop = outputRef.current.scrollHeight;
-  }, [output, tab]);
-
-  // Script errors inside HTML previews arrive as postMessage events.
-  useEffect(() => {
-    const onPreviewMessage = (event) => {
-      const data = event.data;
-      if (!data || data.source !== 'tweack-ide-preview') return;
-      setDiagnostics((prev) => [
-        ...prev,
-        {
-          message: String(data.message || 'Script error'),
-          line: Math.max(1, Number(data.line || 1) - previewOffset),
-          column: Math.max(1, Number(data.column || 1)),
-          kind: 'error',
-        },
-      ]);
-      setTab('problems');
-    };
-    window.addEventListener('message', onPreviewMessage);
-    return () => window.removeEventListener('message', onPreviewMessage);
-  }, [previewOffset]);
-
-  const updateActive = useCallback(
-    (patch) => {
-      setWorkspace((prev) => ({
-        ...prev,
-        files: prev.files.map((file) => (file.id === activeId ? { ...file, ...patch } : file)),
-      }));
-    },
-    [activeId],
-  );
-
-  const openNewFile = useCallback(() => {
-    setNewLanguage('javascript');
-    setNewName(nextFileName(files, 'javascript'));
-    setNameTouched(false);
-    setNewFileOpen(true);
-  }, [files]);
-
-  const chooseNewLanguage = (languageId) => {
-    setNewLanguage(languageId);
-    if (!nameTouched) setNewName(nextFileName(files, languageId));
-  };
-
-  const addFile = useCallback(
-    (languageId, name = '') => {
-      setWorkspace((prev) => {
-        const file = newFile(languageId, prev.files, name);
-        return { files: [...prev.files, file], activeId: file.id };
-      });
-      setNewFileOpen(false);
-      setOutput([]);
-      setDiagnostics([]);
-      setPreview(null);
-      setStatus(`Created ${name || nextFileName(files, languageId)}`);
-    },
-    [files],
-  );
-
-  useEffect(() => {
-    if (!newFileOpen) return undefined;
-    const onEscape = (event) => {
-      if (event.key === 'Escape') setNewFileOpen(false);
-    };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
-  }, [newFileOpen]);
-
-  const closeFile = useCallback((id) => {
-    setWorkspace((prev) => {
-      const remaining = prev.files.filter((file) => file.id !== id);
-      if (!remaining.length) {
-        const file = newFile('javascript');
-        return { files: [file], activeId: file.id };
+    const onKey = (event) => {
+      const mod = event.metaKey || event.ctrlKey;
+      const key = String(event.key || '').toLowerCase();
+      // Keep the browser out of the way: dev tools shortcuts and reloads should
+      // never interrupt the editor. Real IDE shortcuts (Ctrl+P/S/B/Enter) still win.
+      const isDevToolShortcut =
+        key === 'f12' ||
+        ((event.ctrlKey || event.metaKey) && event.shiftKey && ['i', 'c', 'j'].includes(key));
+      if (isDevToolShortcut) {
+        event.preventDefault();
+        return;
       }
-      return {
-        files: remaining,
-        activeId: prev.activeId === id ? remaining[0].id : prev.activeId,
+      if (!mod) {
+        if (key === 'f2' && projectRef.current?.activeId) {
+          event.preventDefault();
+          setRenamingId(projectRef.current.activeId);
+        }
+        return;
+      }
+      if (key === 'p') {
+        event.preventDefault();
+        setQuickOpen(true);
+      } else if (key === 's') {
+        event.preventDefault();
+        saveNow();
+      } else if (key === 'b') {
+        event.preventDefault();
+        toggleExplorer();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [saveNow, toggleExplorer]);
+
+  /* ---------------------------------------------------------------------- */
+  /* Project actions                                                         */
+  /* ---------------------------------------------------------------------- */
+
+  const openProject = useCallback(
+    async (id, options = {}) => {
+      if (!id) return;
+      if (!options.force && projectRef.current?.id === id) {
+        setProjectMenuOpen(false);
+        return;
+      }
+      setProjectMenuOpen(false);
+
+      const current = projectRef.current;
+      if (current && current !== savedProjectRef.current) {
+        const saved = await saveNow();
+        if (!saved) {
+          const proceed = window.confirm(
+            'Your latest changes could not be saved. Open another project and lose them?',
+          );
+          if (!proceed) return;
+        }
+      }
+
+      setLoadingProject(true);
+      try {
+        let next;
+        if (scopeRef.current === 'cloud') {
+          next = await getCloudProject(api, id);
+        } else {
+          next = loadLocalProjects().find((item) => item.id === id);
+          if (!next) throw new Error('That project is no longer in this browser.');
+        }
+        adoptProject(next);
+      } catch (error) {
+        setNotice({ tone: 'error', text: projectErrorMessage(error) });
+      } finally {
+        setLoadingProject(false);
+      }
+    },
+    [api, adoptProject, saveNow],
+  );
+
+  const createFromDraft = useCallback(
+    async (draft) => {
+      if (scopeRef.current === 'cloud') {
+        if (projectsRef.current.length >= projectLimit) {
+          throw new Error(
+            `You have reached the ${projectLimit} project limit. Delete a project to make room.`,
+          );
+        }
+        const created = await createCloudProject(api, draft);
+        const next = normalizeProject({
+          ...created,
+          activeId: draft.activeId,
+          openIds: draft.openIds,
+        });
+        setProjects((prev) => [projectSummary(next), ...prev]);
+        adoptProject(next);
+        return next;
+      }
+
+      const local = loadLocalProjects();
+      if (local.length >= IDE_LIMITS.localProjects) {
+        throw new Error(
+          `Guests can keep ${IDE_LIMITS.localProjects} projects in this browser. Sign in to save more, or delete one.`,
+        );
+      }
+      const next = normalizeProject(draft);
+      if (!saveLocalProjects([...local, next])) {
+        throw new Error('This browser could not store another project. Free some space and try again.');
+      }
+      setProjects([...local, next].map(projectSummary));
+      adoptProject(next);
+      return next;
+    },
+    [api, adoptProject, projectLimit],
+  );
+
+  const createNewProject = useCallback(
+    async ({ name, template, language }) => {
+      const draft = createProject({
+        name: relativeProjectName(name, projectsRef.current),
+        template,
+        language,
+      });
+      await createFromDraft(draft);
+      setNotice({ tone: 'success', text: `Created ${draft.name}.` });
+    },
+    [createFromDraft],
+  );
+
+  const duplicateActiveProject = useCallback(async () => {
+    const current = projectRef.current;
+    if (!current) return;
+    try {
+      const draft = cloneProject(
+        current,
+        relativeProjectName(`${current.name} copy`, projectsRef.current),
+      );
+      await createFromDraft(draft);
+      setNotice({ tone: 'success', text: `Duplicated as ${draft.name}.` });
+    } catch (error) {
+      setNotice({ tone: 'error', text: projectErrorMessage(error) });
+    }
+  }, [createFromDraft]);
+
+  const renameActiveProject = useCallback(async (name) => {
+    const current = projectRef.current;
+    if (!current) return;
+    const next = { ...current, name, updatedAt: new Date().toISOString() };
+    projectRef.current = next;
+    setProject(next);
+    setProjects((prev) =>
+      prev.map((item) => (item.id === current.id ? { ...item, name } : item)),
+    );
+  }, []);
+
+  const deleteActiveProject = useCallback(async () => {
+    const current = projectRef.current;
+    if (!current) return;
+    try {
+      if (scopeRef.current === 'cloud') {
+        await deleteCloudProject(api, current.id);
+      } else {
+        const local = loadLocalProjects();
+        if (!saveLocalProjects(local.filter((item) => item.id !== current.id))) {
+          throw new Error('This browser could not update your projects.');
+        }
+      }
+    } catch (error) {
+      setNotice({ tone: 'error', text: projectErrorMessage(error) });
+      return;
+    }
+
+    const remaining = projectsRef.current.filter((item) => item.id !== current.id);
+    setProjects(remaining);
+    projectRef.current = null;
+    savedProjectRef.current = null;
+    setProject(null);
+
+    if (remaining.length) {
+      await openProject(remaining[0].id, { force: true });
+    } else {
+      const draft = createProject({
+        template: 'starter',
+        language: initialLanguageRef.current || 'javascript',
+      });
+      try {
+        await createFromDraft(draft);
+      } catch (error) {
+        setBootError(projectErrorMessage(error));
+      }
+    }
+    setNotice({ tone: 'info', text: 'Project deleted.' });
+  }, [api, createFromDraft, openProject]);
+
+  const importLocalProjects = useCallback(async () => {
+    if (scopeRef.current !== 'cloud' || !user?.id) return;
+    const local = loadLocalProjects();
+    const imported = readImportedIds(user.id);
+    const pending = local.filter((item) => !imported.has(item.id));
+    if (!pending.length) {
+      setNotice({ tone: 'info', text: 'Every browser project is already in your account.' });
+      return;
+    }
+    const room = projectLimit - projectsRef.current.length;
+    if (room <= 0) {
+      setNotice({
+        tone: 'error',
+        text: `Your account already has ${projectLimit} projects. Delete one before importing.`,
+      });
+      return;
+    }
+    const targets = pending.slice(0, room);
+    const moved = [];
+    for (const draft of targets) {
+      try {
+        await createCloudProject(api, draft);
+        moved.push(draft.id);
+      } catch (error) {
+        setNotice({ tone: 'error', text: projectErrorMessage(error) });
+        break;
+      }
+    }
+    rememberImportedIds(user.id, moved);
+    if (moved.length) {
+      const refreshed = await listCloudProjects(api);
+      setProjects(refreshed.projects);
+      setCloudLimits(refreshed.limits || {});
+      setLocalPending(pendingLocalCount(user.id));
+      setNotice({
+        tone: 'success',
+        text: `Imported ${moved.length} project${moved.length === 1 ? '' : 's'} into your account.`,
+      });
+    }
+  }, [api, projectLimit, user?.id]);
+
+  /* ---------------------------------------------------------------------- */
+  /* File tree actions                                                       */
+  /* ---------------------------------------------------------------------- */
+
+  const changeNodes = useCallback((nodes, activeId, open = false) => {
+    setProject((prev) => {
+      if (!prev) return prev;
+      const fileIds = new Set(
+        nodes.filter((node) => node.kind === 'file').map((node) => node.id),
+      );
+      const fallback = firstFile(nodes);
+      const nextActive =
+        activeId && fileIds.has(activeId)
+          ? activeId
+          : fileIds.has(prev.activeId)
+          ? prev.activeId
+          : fallback?.id;
+      let openIds = prev.openIds.filter((id) => fileIds.has(id));
+      if (nextActive) {
+        if (open) {
+          openIds = [...openIds.filter((id) => id !== nextActive), nextActive];
+        } else if (!openIds.includes(nextActive)) {
+          openIds = [...openIds, nextActive];
+        }
+      }
+      if (openIds.length > 8) openIds = openIds.slice(openIds.length - 8);
+      const next = {
+        ...prev,
+        nodes,
+        activeId: nextActive,
+        openIds,
+        updatedAt: new Date().toISOString(),
       };
+      projectRef.current = next;
+      return next;
     });
   }, []);
 
-  const renameFile = useCallback((id, name) => {
-    setWorkspace((prev) => ({
-      ...prev,
-      files: prev.files.map((file) =>
-        file.id === id
-          ? { ...file, name: renameExtension(name, file.language) }
-          : file,
-      ),
-    }));
+  const commitNodes = useCallback(
+    (nodes, activeId, open = false) => {
+      const current = projectRef.current;
+      if (!current) return false;
+      const problem = projectProblems({ ...current, nodes });
+      if (problem) {
+        setNotice({ tone: 'error', text: problem });
+        return false;
+      }
+      changeNodes(nodes, activeId, open);
+      return true;
+    },
+    [changeNodes],
+  );
+
+  const openFile = useCallback((id) => {
+    setProject((prev) => {
+      if (!prev) return prev;
+      if (!prev.nodes.some((node) => node.id === id && node.kind === 'file')) return prev;
+      let openIds = prev.openIds.includes(id) ? prev.openIds : [...prev.openIds, id];
+      if (openIds.length > 8) {
+        const victim =
+          openIds.find((item) => item !== id && item !== prev.activeId) || openIds[0];
+        openIds = openIds.filter((item) => item !== victim);
+      }
+      const next = { ...prev, activeId: id, openIds };
+      projectRef.current = next;
+      return next;
+    });
+    setContextMenu(null);
+    setSidebarOpen(false);
   }, []);
 
-  const changeLanguage = useCallback((id, languageId) => {
-    setWorkspace((prev) => ({
-      ...prev,
-      files: prev.files.map((file) =>
-        file.id === id
-          ? { ...file, language: languageId, name: renameExtension(file.name, languageId) }
-          : file,
-      ),
-    }));
+  const closeTab = useCallback((id) => {
+    setProject((prev) => {
+      if (!prev) return prev;
+      const openIds = prev.openIds.filter((item) => item !== id);
+      if (!openIds.length) return prev;
+      const activeId =
+        prev.activeId === id ? openIds[openIds.length - 1] : prev.activeId;
+      const next = { ...prev, openIds, activeId };
+      projectRef.current = next;
+      return next;
+    });
   }, []);
 
-  const resetWorkspace = useCallback(() => {
-    if (!window.confirm('Reset the workspace? All files in this browser will be replaced.')) return;
-    const file = newFile('javascript');
-    setWorkspace({ files: [file], activeId: file.id });
-    setOutput([]);
-    setDiagnostics([]);
-    setPreview(null);
-    setStatus('Workspace reset');
+  const updateActive = useCallback((patch) => {
+    setProject((prev) => {
+      if (!prev) return prev;
+      const next = {
+        ...prev,
+        nodes: prev.nodes.map((node) =>
+          node.id === prev.activeId ? { ...node, ...patch } : node,
+        ),
+        updatedAt: new Date().toISOString(),
+      };
+      projectRef.current = next;
+      return next;
+    });
   }, []);
+
+  const openNewFileDialog = useCallback(
+    (parentId = null) => {
+      const current = projectRef.current;
+      const folderId =
+        parentId !== null && parentId !== undefined
+          ? parentId
+          : current?.nodes.find((node) => node.id === current.activeId)?.parentId || null;
+      const activeFile = current?.nodes.find((node) => node.id === current.activeId);
+      setNewFileParent(folderId);
+      setNewFileLanguage(activeFile?.language || initialLanguageRef.current || 'javascript');
+      setNewFileName('');
+      setNewFileOpen(true);
+      setContextMenu(null);
+      if (folderId) setExpanded((prev) => new Set(prev).add(folderId));
+    },
+    [],
+  );
+
+  const createFileFromDialog = useCallback(
+    ({ language: languageId, name, parentId }) => {
+      const current = projectRef.current;
+      if (!current) return;
+      const { nodes, file } = addFile(current.nodes, {
+        language: languageId,
+        name,
+        parentId,
+      });
+      if (!commitNodes(nodes, file.id, true)) return;
+      if (parentId) setExpanded((prev) => new Set(prev).add(parentId));
+      setStatus(`Created ${file.name}`);
+      setNewFileOpen(false);
+      setNewFileName('');
+    },
+    [commitNodes],
+  );
+
+  const openNewFolderDialog = useCallback((parentId = null) => {
+    const current = projectRef.current;
+    const folderId =
+      parentId !== null && parentId !== undefined
+        ? parentId
+        : current?.nodes.find((node) => node.id === current.activeId)?.parentId || null;
+    setNewFolderParent(folderId);
+    setNewFolderOpen(true);
+    setContextMenu(null);
+  }, []);
+
+  const createFolder = useCallback(
+    (name) => {
+      const current = projectRef.current;
+      if (!current) return false;
+      const { nodes, folder } = addFolder(current.nodes, {
+        name,
+        parentId: newFolderParent,
+      });
+      if (!commitNodes(nodes)) return false;
+      setExpanded((prev) => {
+        const next = new Set(prev);
+        next.add(folder.id);
+        if (newFolderParent) next.add(newFolderParent);
+        return next;
+      });
+      setNewFolderOpen(false);
+      setStatus(`Created ${folder.name}`);
+      return true;
+    },
+    [commitNodes, newFolderParent],
+  );
+
+  const renameFileNode = useCallback(
+    (id, name) => {
+      const current = projectRef.current;
+      if (!current || !name.trim()) {
+        setRenamingId(null);
+        return;
+      }
+      changeNodes(renameNode(current.nodes, id, name));
+      setRenamingId(null);
+    },
+    [changeNodes],
+  );
+
+  const duplicateFileNode = useCallback(
+    (node) => {
+      const current = projectRef.current;
+      if (!current) return;
+      const { nodes, newId } = duplicateNode(current.nodes, node.id);
+      if (!commitNodes(nodes, node.kind === 'file' ? newId : undefined, true)) return;
+      if (node.kind === 'folder') {
+        setExpanded((prev) => {
+          const next = new Set(prev);
+          if (node.parentId) next.add(node.parentId);
+          if (newId) next.add(newId);
+          return next;
+        });
+      }
+    },
+    [commitNodes],
+  );
+
+  const requestDeleteNode = useCallback((node) => {
+    const current = projectRef.current;
+    if (!current) return;
+    const files = current.nodes.filter((item) => item.kind === 'file');
+    const deletingFiles =
+      node.kind === 'file'
+        ? 1
+        : descendantsOf(current.nodes, node.id).filter((item) => item.kind === 'file').length;
+    if (files.length - deletingFiles < 1) {
+      setNotice({
+        tone: 'error',
+        text: 'A project needs at least one file. Create a replacement before deleting this one.',
+      });
+      return;
+    }
+    setConfirm({ kind: 'node', node });
+  }, []);
+
+  const changeActiveLanguage = useCallback(
+    (languageId) => {
+      const current = projectRef.current;
+      if (!current) return;
+      const file = current.nodes.find((node) => node.id === current.activeId);
+      if (!file) return;
+      const renamed = renameNode(
+        current.nodes,
+        file.id,
+        renameExtension(file.name, languageId),
+      );
+      changeNodes(
+        renamed.map((node) =>
+          node.id === file.id ? { ...node, language: languageId } : node,
+        ),
+      );
+      setStatus(`Language set to ${getLanguage(languageId).label}`);
+    },
+    [changeNodes],
+  );
+
+  const handleDropNode = useCallback(
+    (draggedId, parentId) => {
+      const current = projectRef.current;
+      if (!current) return;
+      const nodes = moveNode(current.nodes, draggedId, parentId);
+      if (nodes === current.nodes) return;
+      changeNodes(nodes);
+      if (parentId) setExpanded((prev) => new Set(prev).add(parentId));
+    },
+    [changeNodes],
+  );
+
+  const handleRootDrop = useCallback(
+    (draggedId) => {
+      const current = projectRef.current;
+      if (!current) return;
+      changeNodes(moveNode(current.nodes, draggedId, null));
+    },
+    [changeNodes],
+  );
+
+  const toggleFolder = useCallback((id) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const openNodeMenu = useCallback((event, node) => {
+    event.preventDefault?.();
+    setContextMenu({ x: event.clientX || 0, y: event.clientY || 0, node });
+  }, []);
+
+  const toggleProjectMenu = useCallback(() => {
+    setProjectMenuOpen((open) => !open);
+  }, []);
+
+  /* ---------------------------------------------------------------------- */
+  /* Import, export and running                                              */
+  /* ---------------------------------------------------------------------- */
+
+  const importProject = useCallback(
+    async (draft) => {
+      const problem = projectProblems(draft);
+      if (problem) throw new Error(problem);
+      const next = normalizeProject({
+        ...draft,
+        name: relativeProjectName(draft.name, projectsRef.current),
+      });
+      await createFromDraft(next);
+      setNotice({
+        tone: 'success',
+        text: `Imported ${next.nodes.filter((node) => node.kind === 'file').length} files.`,
+      });
+    },
+    [createFromDraft],
+  );
+
+  const exportJson = useCallback(() => {
+    const current = projectRef.current;
+    if (!current) return;
+    downloadProjectJson(current);
+    setNotice({ tone: 'success', text: 'Project JSON downloaded.' });
+  }, []);
+
+  const exportZip = useCallback(async () => {
+    const current = projectRef.current;
+    if (!current) return;
+    try {
+      await downloadProjectZip(current);
+      setNotice({ tone: 'success', text: 'Project ZIP downloaded.' });
+    } catch (error) {
+      setNotice({
+        tone: 'error',
+        text: 'The ZIP could not be created. Try the JSON export instead.',
+      });
+    }
+  }, []);
+
+  const downloadFileNode = useCallback((node) => {
+    const current = projectRef.current;
+    if (!current || node.kind !== 'file') return;
+    downloadNode(current, node);
+    setNotice({ tone: 'success', text: `Downloaded ${node.name}.` });
+  }, []);
+
+  const confirmDelete = useCallback(async () => {
+    const target = confirm;
+    setConfirm(null);
+    if (!target) return;
+    if (target.kind === 'project') {
+      await deleteActiveProject();
+      return;
+    }
+    const current = projectRef.current;
+    if (!current) return;
+    changeNodes(removeNode(current.nodes, target.node.id));
+    setNotice({ tone: 'info', text: `Deleted ${target.node.name}.` });
+  }, [changeNodes, confirm, deleteActiveProject]);
 
   const run = useCallback(async () => {
-    if (running || !active) return;
+    const current = projectRef.current;
+    const file = current?.nodes.find((node) => node.id === current.activeId);
+    if (running || !file) return;
     setRunning(true);
     setOutput([]);
     setDiagnostics([]);
     setPreview(null);
     setTab('console');
     setStatus('Preparing…');
-    const result = await runFile({ file: active, onProgress: setStatus });
-    setOutput(result.lines || []);
-    setDiagnostics(result.diagnostics || []);
-    if (result.preview) {
-      const { doc, offset } = result.rawDocument
-        ? injectHook(result.preview)
-        : { doc: result.preview, offset: 1 };
-      previewToken.current = Math.random().toString(36).slice(2);
-      setPreview(doc);
-      setPreviewOffset(offset);
+    try {
+      const result = await runFile({ file, project: current, onProgress: setStatus });
+      setOutput(result.lines || []);
+      setDiagnostics(result.diagnostics || []);
+      if (result.preview) {
+        const { doc, offset } = result.rawDocument
+          ? injectHook(result.preview)
+          : { doc: result.preview, offset: 1 };
+        previewToken.current = Math.random().toString(36).slice(2);
+        setPreview(doc);
+        setPreviewOffset(offset);
+      }
+      setStatus(
+        result.diagnostics?.length
+          ? `${result.diagnostics.length} problem${result.diagnostics.length === 1 ? '' : 's'}`
+          : 'Finished',
+      );
+      if (result.diagnostics?.length) setTab('problems');
+    } catch (error) {
+      setOutput([{ kind: 'err', text: String(error?.message || error) }]);
+      setStatus('Run failed');
+    } finally {
+      setRunning(false);
     }
-    setStatus(
-      result.diagnostics?.length
-        ? `${result.diagnostics.length} problem${result.diagnostics.length === 1 ? '' : 's'}`
-        : 'Finished',
-    );
-    setRunning(false);
-    if (result.diagnostics?.length) setTab('problems');
-  }, [active, running]);
+  }, [running]);
 
   const onEditorKeyDown = (event) => {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
@@ -328,7 +1189,7 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
 
   const jumpTo = (item) => {
     const target = editorRef.current;
-    if (!target) return;
+    if (!target || !active) return;
     const lines = active.code.split('\n');
     const line = Math.min(Math.max(1, item.line || 1), lines.length);
     const offset = lines.slice(0, line - 1).reduce((sum, row) => sum + row.length + 1, 0);
@@ -337,6 +1198,25 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
     target.scrollTop = Math.max(0, (line - 4) * LINE_HEIGHT);
     setCursor({ line, column: 1 });
   };
+
+  useEffect(() => {
+    const onPreviewMessage = (event) => {
+      const data = event.data;
+      if (!data || data.source !== 'tweack-ide-preview') return;
+      setDiagnostics((prev) => [
+        ...prev,
+        {
+          message: String(data.message || 'Script error'),
+          line: Math.max(1, Number(data.line || 1) - previewOffset),
+          column: Math.max(1, Number(data.column || 1)),
+          kind: 'error',
+        },
+      ]);
+      setTab('problems');
+    };
+    window.addEventListener('message', onPreviewMessage);
+    return () => window.removeEventListener('message', onPreviewMessage);
+  }, [previewOffset]);
 
   const errorLines = useMemo(() => {
     const set = new Set();
@@ -347,164 +1227,348 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
   }, [diagnostics]);
 
   const lineNumbers = useMemo(
-    () => Array.from({ length: Math.max(active.code.split('\n').length, 1) }, (_, i) => i + 1),
-    [active.code],
+    () =>
+      Array.from(
+        { length: Math.max((active?.code || '').split('\n').length, 1) },
+        (_, index) => index + 1,
+      ),
+    [active?.code],
   );
 
-  // Shared file explorer: desktop sidebar and a phone drawer use the same UI.
+  const highlightedLines = useMemo(
+    () => highlightLines(active?.code || '', active?.language || 'javascript'),
+    [active?.code, active?.language],
+  );
+
+  const folders = useMemo(() => {
+    if (!project) return [];
+    return project.nodes
+      .filter((node) => node.kind === 'folder')
+      .map((node) => ({ id: node.id, path: nodePath(project.nodes, node.id) }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+  }, [project]);
+
+  const defaultNewFile = project
+    ? nextFileInFolder(project.nodes, newFileParent, newFileLanguage)
+    : 'page.js';
+  const fileCount = project
+    ? project.nodes.filter((node) => node.kind === 'file').length
+    : 0;
+  const folderPath = project && newFolderParent ? nodePath(project.nodes, newFolderParent) : '';
+  const saveLabel =
+    scope === 'guest'
+      ? saveState === 'error'
+        ? 'Not saved'
+        : 'Saved in this browser'
+      : saveState === 'saving'
+      ? 'Saving…'
+      : saveState === 'dirty'
+      ? 'Unsaved changes'
+      : saveState === 'error'
+      ? 'Retry save'
+      : 'Saved to account';
+
+  /* ---------------------------------------------------------------------- */
+  /* Render                                                                  */
+  /* ---------------------------------------------------------------------- */
+
+  if (!project) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 bg-slate-950 px-5 text-center text-slate-300">
+        <Terminal className="h-8 w-8 text-red-500" />
+        {bootError ? (
+          <>
+            <p className="max-w-md text-sm font-semibold text-white">
+              Your workspace could not be opened
+            </p>
+            <p className="max-w-md text-xs leading-6 text-slate-400">{bootError}</p>
+            <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setBootNonce((value) => value + 1)}
+                className="rounded-lg bg-red-600 px-3 py-2 text-xs font-bold text-white hover:bg-red-500"
+              >
+                Try again
+              </button>
+              <Link
+                to="/"
+                className="rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+              >
+                Exit IDE
+              </Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <Loader2 className="h-5 w-5 animate-spin text-slate-500" />
+            <p className="text-xs text-slate-400">
+              {bootLoading ? 'Loading your projects…' : 'Preparing the editor…'}
+            </p>
+            <Link
+              to="/"
+              className="text-[11px] font-semibold text-slate-500 underline-offset-4 hover:text-white hover:underline"
+            >
+              Exit IDE
+            </Link>
+          </>
+        )}
+      </div>
+    );
+  }
+
   const explorer = (
     <>
-      <div className="flex items-center justify-between border-b border-slate-800 px-3 py-2">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Files</span>
-        <div className="flex items-center gap-1">
+      <div className="flex flex-none items-center justify-between border-b border-slate-800 px-3 py-2">
+        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          Explorer
+        </span>
+        <div className="flex items-center gap-0.5">
           <button
             type="button"
-            onClick={openNewFile}
+            onClick={() => openNewFileDialog()}
             className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
             aria-label="New file"
+            title="New file"
           >
-            <Plus className="h-4 w-4" />
+            <FilePlus2 className="h-4 w-4" />
           </button>
           <button
             type="button"
-            onClick={() => setFilesOpen(false)}
+            onClick={() => openNewFolderDialog()}
+            className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+            aria-label="New folder"
+            title="New folder"
+          >
+            <FolderPlus className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSidebarOpen(false)}
             className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white sm:hidden"
-            aria-label="Close files"
+            aria-label="Close explorer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
       </div>
+
       <div className="min-h-0 flex-1 overflow-auto py-1">
-        {files.map((file) => (
-          <div
-            key={file.id}
-            className={`group flex items-center gap-2 px-3 py-1.5 text-xs ${
-              file.id === activeId ? 'bg-slate-800 text-white' : 'text-slate-400 hover:bg-slate-800/50'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setWorkspace((prev) => ({ ...prev, activeId: file.id }));
-                setFilesOpen(false);
-              }}
-              onDoubleClick={() => setRenaming(file.id)}
-              className="flex min-w-0 flex-1 items-center gap-2 text-left"
-              title="Double-click to rename"
-            >
-              <FileCode2 className="h-3.5 w-3.5 shrink-0 text-red-400" />
-              {renaming === file.id ? (
-                <input
-                  autoFocus
-                  defaultValue={file.name}
-                  onBlur={(event) => {
-                    const name = event.target.value.trim().replace(/[\\/]/g, '');
-                    if (name) renameFile(file.id, name);
-                    setRenaming(null);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') event.target.blur();
-                    if (event.key === 'Escape') setRenaming(null);
-                  }}
-                  className="w-full min-w-0 rounded border border-slate-600 bg-slate-950 px-1 text-xs text-white outline-none"
-                  aria-label="File name"
-                />
-              ) : (
-                <span className="truncate">{file.name}</span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => closeFile(file.id)}
-              className="shrink-0 text-slate-500 transition hover:text-red-400 sm:opacity-0 sm:group-hover:opacity-100"
-              aria-label={`Close ${file.name}`}
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        ))}
+        <FileTree
+          nodes={project.nodes}
+          activeId={project.activeId}
+          expanded={expanded}
+          onToggle={toggleFolder}
+          onOpen={openFile}
+          onContextMenu={openNodeMenu}
+          onRenameRequest={(node) => {
+            setRenamingId(node.id);
+            setContextMenu(null);
+          }}
+          onDropNode={handleDropNode}
+          onRootDrop={handleRootDrop}
+          renamingId={renamingId}
+          onRename={renameFileNode}
+          onCancelRename={() => setRenamingId(null)}
+        />
       </div>
-      <div className="border-t border-slate-800 p-2">
-        <button
-          type="button"
-          onClick={resetWorkspace}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 px-2 py-1.5 text-[11px] text-slate-400 hover:text-white"
-        >
-          <RotateCcw className="h-3.5 w-3.5" /> Reset workspace
-        </button>
+
+      <div className="flex-none border-t border-slate-800 px-3 py-2 text-[10px] leading-4 text-slate-500">
+        <p className="flex items-center gap-1.5">
+          {scope === 'cloud' ? (
+            <Cloud className="h-3 w-3 text-emerald-400" />
+          ) : (
+            <HardDrive className="h-3 w-3 text-amber-400" />
+          )}
+          {scope === 'cloud' ? 'Synced to your account' : 'Saved in this browser'}
+        </p>
+        <p className="mt-1">
+          {fileCount} files · {scope === 'cloud' ? `max ${projectLimit} projects` : `${projects.length}/${IDE_LIMITS.localProjects} projects`}
+        </p>
       </div>
     </>
   );
 
-  if (!active) return null;
+  const openTabs = project.openIds
+    .map((id) => project.nodes.find((node) => node.id === id))
+    .filter(Boolean);
 
   return (
     <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-950 text-slate-100">
-      {/* Code-mode header: no site navigation; Exit IDE is the only way out. */}
-      <div className="flex flex-none items-center gap-3 border-b border-slate-800 bg-slate-950 px-3 py-2">
+      <header className="flex flex-none items-center gap-1.5 border-b border-slate-800 bg-slate-950 px-2 py-1.5 sm:gap-2 sm:px-3">
         <Link
           to="/"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs font-semibold text-slate-300 hover:border-slate-500 hover:text-white"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-700 px-2 py-1.5 text-[11px] font-semibold text-slate-300 hover:border-slate-500 hover:text-white sm:px-2.5 sm:text-xs"
         >
-          <ArrowLeft className="h-3.5 w-3.5" /> Exit IDE
+          <ArrowLeft className="h-3.5 w-3.5" /> Exit<span className="hidden sm:inline"> IDE</span>
         </Link>
-        <h1 className="flex min-w-0 items-center gap-2 truncate text-sm font-bold text-white">
-          <Terminal className="h-4 w-4 shrink-0 text-red-400" />
-          <span className="truncate">{heading}</span>
-        </h1>
-        <span className="hidden text-[11px] text-slate-500 sm:inline">
-          Reload is blocked — your work is saved locally
+
+        <div className="relative flex min-w-0 items-center">
+          <button
+            type="button"
+            onClick={toggleProjectMenu}
+            aria-expanded={projectMenuOpen}
+            className="flex min-w-0 items-center gap-1.5 rounded-lg border border-slate-700 px-2 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 hover:text-white"
+          >
+            <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-red-400" />
+            <span className="max-w-[7.5rem] truncate sm:max-w-[13rem]">{project.name}</span>
+            <ChevronDown className="h-3 w-3 shrink-0 text-slate-500" />
+          </button>
+
+          {projectMenuOpen && (
+            <ProjectMenu
+              projects={projects}
+              activeId={project.id}
+              activeProject={project}
+              guest={scope === 'guest'}
+              user={user}
+              saveState={saveState}
+              localCount={localPending}
+              projectLimit={projectLimit}
+              onClose={() => setProjectMenuOpen(false)}
+              onOpen={openProject}
+              onCreate={() => setNewProjectOpen(true)}
+              onImport={() => setImportOpen(true)}
+              onRename={() => setRenameProjectOpen(true)}
+              onDuplicate={duplicateActiveProject}
+              onDelete={() => setConfirm({ kind: 'project' })}
+              onExportJson={exportJson}
+              onExportZip={exportZip}
+              onSignIn={() =>
+                navigate('/login', { state: { from: location.pathname || '/ide' } })
+              }
+              onImportLocal={importLocalProjects}
+              onRetrySync={saveNow}
+            />
+          )}
+        </div>
+
+        <span className="hidden min-w-0 truncate text-[11px] text-slate-600 xl:inline">
+          {heading}
         </span>
-      </div>
+
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => saveNow()}
+            title={scope === 'cloud' ? saveLabel : 'Saved automatically in this browser'}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] font-semibold sm:text-[11px] ${
+              saveState === 'error'
+                ? 'border-amber-700 bg-amber-950/30 text-amber-300'
+                : 'border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
+            }`}
+          >
+            {saveState === 'saving' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : saveState === 'error' ? (
+              <CloudOff className="h-3.5 w-3.5" />
+            ) : scope === 'cloud' ? (
+              <Cloud className="h-3.5 w-3.5" />
+            ) : (
+              <HardDrive className="h-3.5 w-3.5" />
+            )}
+            <span className="hidden max-w-[9rem] truncate sm:inline">{saveLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setGuideOpenState(!guideOpen)}
+            title="IDE guide"
+            aria-label="IDE guide"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 px-2 py-1.5 text-slate-400 hover:border-slate-600 hover:text-white"
+          >
+            <HelpCircle className="h-3.5 w-3.5" />
+            <span className="hidden max-w-[7rem] truncate sm:inline">Guide</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setQuickOpen(true)}
+            title="Quick open (Ctrl+P)"
+            aria-label="Quick open a file"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 px-2 py-1.5 text-slate-400 hover:border-slate-600 hover:text-white"
+          >
+            <Search className="h-3.5 w-3.5" />
+            <kbd className="hidden rounded border border-slate-700 px-1 text-[9px] text-slate-500 lg:block">
+              Ctrl P
+            </kbd>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleExplorer}
+            className="rounded-lg border border-slate-800 p-1.5 text-slate-400 hover:border-slate-600 hover:text-white"
+            aria-label="Toggle explorer"
+            aria-expanded={explorerOpen}
+            title="Toggle explorer (Ctrl+B)"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+        </div>
+      </header>
+
+      {syncError && saveState === 'error' && (
+        <div className="flex flex-none items-center gap-2 border-b border-amber-900/50 bg-amber-950/30 px-3 py-1.5 text-[11px] text-amber-200">
+          <CloudOff className="h-3.5 w-3.5 shrink-0" />
+          <span className="min-w-0 flex-1 truncate">{syncError}</span>
+          <button
+            type="button"
+            onClick={() => saveNow()}
+            className="shrink-0 rounded border border-amber-700 px-2 py-0.5 font-semibold hover:bg-amber-900/40"
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1">
-        {/* File explorer */}
-        <aside className="hidden w-52 shrink-0 flex-col border-r border-slate-800 bg-slate-900/60 sm:flex">
+        <aside
+          className={`${
+            explorerOpen ? 'hidden sm:flex' : 'hidden'
+          } w-56 shrink-0 flex-col border-r border-slate-800 bg-slate-900/60 lg:w-64`}
+        >
           {explorer}
         </aside>
 
-        {filesOpen && (
+        {sidebarOpen && (
           <div
             className="fixed inset-0 z-[110] flex bg-slate-950/80 sm:hidden"
-            onClick={() => setFilesOpen(false)}
+            onClick={() => setSidebarOpen(false)}
             role="dialog"
-            aria-label="Files"
+            aria-label="Project files"
           >
             <aside
               onClick={(event) => event.stopPropagation()}
-              className="flex h-full w-[min(18rem,85vw)] flex-col border-r border-slate-700 bg-slate-900 shadow-2xl"
+              className="flex h-full w-[min(18rem,86vw)] flex-col border-r border-slate-700 bg-slate-900 shadow-2xl"
             >
               {explorer}
             </aside>
           </div>
         )}
 
-        {/* Editor and results */}
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Tabs */}
           <div className="flex flex-none items-center gap-1 overflow-x-auto border-b border-slate-800 bg-slate-900/40 px-2 py-1.5 no-scrollbar">
-            {files.map((file) => (
+            {openTabs.map((file) => (
               <div
                 key={file.id}
-                className={`group flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs ${
-                  file.id === activeId
+                className={`group flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] sm:text-xs ${
+                  file.id === project.activeId
                     ? 'border-red-500/60 bg-red-600/15 text-white'
                     : 'border-slate-800 text-slate-400 hover:border-slate-700'
                 }`}
               >
                 <button
                   type="button"
-                  onClick={() => setWorkspace((prev) => ({ ...prev, activeId: file.id }))}
-                  className="flex items-center gap-1.5"
+                  onClick={() => openFile(file.id)}
+                  className="flex max-w-[10rem] items-center gap-1.5"
+                  title={nodePath(project.nodes, file.id)}
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-                  {file.name}
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-red-400/80" />
+                  <span className="truncate">{file.name}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => closeFile(file.id)}
-                  className="text-slate-500 hover:text-red-400"
+                  onClick={() => closeTab(file.id)}
+                  className="shrink-0 text-slate-500 hover:text-red-400"
                   aria-label={`Close ${file.name}`}
                 >
                   <X className="h-3 w-3" />
@@ -513,26 +1577,27 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
             ))}
             <button
               type="button"
-              onClick={openNewFile}
-              className="rounded-lg border border-dashed border-slate-700 px-2 py-1 text-xs text-slate-400 hover:border-slate-500 hover:text-white"
+              onClick={() => openNewFileDialog()}
+              className="shrink-0 rounded-lg border border-dashed border-slate-700 px-2 py-1 text-slate-400 hover:border-slate-500 hover:text-white"
               title="New file"
               aria-label="New file"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <FilePlus2 className="h-3.5 w-3.5" />
             </button>
           </div>
 
-          {/* Toolbar */}
           <div className="flex flex-none flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900/30 px-3 py-2">
             <button
               type="button"
               onClick={run}
-              disabled={running}
+              disabled={running || !active}
               className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500 disabled:opacity-50"
             >
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
               {running ? 'Running…' : 'Run'}
-              <span className="ml-1 hidden text-[10px] font-medium opacity-70 sm:inline">Ctrl+Enter</span>
+              <span className="ml-1 hidden text-[10px] font-medium opacity-70 sm:inline">
+                Ctrl+Enter
+              </span>
             </button>
             <button
               type="button"
@@ -548,24 +1613,22 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
             </button>
             <button
               type="button"
-              onClick={() => setFilesOpen(true)}
+              onClick={() => setSidebarOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 sm:hidden"
             >
-              <FileCode2 className="h-3.5 w-3.5" /> Files
+              <PanelLeft className="h-3.5 w-3.5" /> Files
             </button>
-            <button
-              type="button"
-              onClick={openNewFile}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 sm:hidden"
-            >
-              <Plus className="h-3.5 w-3.5" /> File
-            </button>
+            {loadingProject && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+                <Loader2 className="h-3 w-3 animate-spin" /> Opening…
+              </span>
+            )}
             <label className="ml-auto flex items-center gap-2 text-[11px] text-slate-400">
               Language
               <select
-                value={active.language}
-                onChange={(event) => changeLanguage(active.id, event.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 outline-none"
+                value={active?.language || 'javascript'}
+                onChange={(event) => changeActiveLanguage(event.target.value)}
+                className="max-w-[9rem] rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200 outline-none"
                 aria-label="File language"
               >
                 {LANGUAGES.map((item) => (
@@ -577,9 +1640,8 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
             </label>
           </div>
 
-          {/* Editor */}
           <div className="relative flex min-h-[140px] flex-1 overflow-auto bg-[#0b1020] font-mono text-[13px] leading-6">
-            <div className="sticky left-0 z-10 select-none border-r border-slate-800 bg-[#0b1020] px-2 py-3 text-right text-slate-600 sm:px-3">
+            <div className="sticky left-0 z-10 shrink-0 select-none border-r border-slate-800 bg-[#0b1020] px-3 py-3 text-right text-slate-600 sm:px-3">
               {lineNumbers.map((number) => (
                 <div
                   key={number}
@@ -596,140 +1658,167 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
                 </div>
               ))}
             </div>
-            <textarea
-              ref={editorRef}
-              value={active.code}
-              onChange={(event) => {
-                updateActive({ code: event.target.value });
-                updateCursor(event);
-              }}
-              onKeyDown={onEditorKeyDown}
-              onClick={updateCursor}
-              onKeyUp={updateCursor}
-              spellCheck={false}
-              aria-label="Code editor"
-              className="min-h-full flex-1 resize-none bg-transparent px-3 py-3 text-slate-100 outline-none sm:px-4"
-            />
+            <div className="relative min-w-0 flex-1">
+              <pre
+                aria-hidden="true"
+                ref={highlightedPreRef}
+                className="pointer-events-none absolute top-0 left-0 right-0 m-0 overflow-hidden whitespace-pre bg-transparent px-3 py-3 font-mono text-[13px] leading-6 text-slate-100"
+              >
+                {highlightedLines.map((tokens, index) => (
+                  <div key={index} style={{ height: LINE_HEIGHT, lineHeight: `${LINE_HEIGHT}px` }}>
+                    {tokens.map((token, tokenIndex) => (
+                      <span
+                        key={`${tokenIndex}-${token.start}-${token.end}`}
+                        style={{ color: tokenColor(token.type) }}
+                      >
+                        {token.text}
+                      </span>
+                    ))}
+                  </div>
+                ))}
+              </pre>
+              <textarea
+                ref={editorRef}
+                value={active?.code || ''}
+                onChange={(event) => {
+                  updateActive({ code: event.target.value });
+                  updateCursor(event);
+                }}
+                onScroll={(event) => {
+                  const editor = event.currentTarget;
+                  const highlighted = highlightedPreRef.current;
+                  if (highlighted) {
+                    highlighted.scrollTop = editor.scrollTop;
+                    highlighted.scrollLeft = editor.scrollLeft;
+                  }
+                }}
+                onKeyDown={onEditorKeyDown}
+                onClick={updateCursor}
+                onKeyUp={updateCursor}
+                spellCheck={false}
+                wrap="off"
+                aria-label="Code editor"
+                className="absolute inset-0 resize-none overflow-auto bg-transparent px-3 py-3 font-mono text-[13px] leading-6 text-transparent caret-slate-100 outline-none"
+              />
+            </div>
           </div>
 
-          {/* Results */}
           {!resultsOpen ? (
             <button
               type="button"
               onClick={() => setResultsOpen(true)}
               className="flex-none border-t border-slate-800 bg-slate-950 px-3 py-2 text-left text-xs font-semibold text-slate-400"
             >
-              Show output & problems
+              Show output &amp; problems
               {diagnostics.length ? ` (${diagnostics.length})` : ''} ▴
             </button>
           ) : (
-          <div className="flex h-[clamp(140px,28vh,34%)] min-h-[140px] flex-none flex-col overflow-y-auto border-t border-slate-800 bg-slate-950 sm:min-h-[180px] sm:flex-row sm:overflow-hidden">
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex flex-none items-center gap-2 overflow-x-auto border-b border-slate-800 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 no-scrollbar sm:gap-3">
-                <button
-                  type="button"
-                  onClick={() => setTab('console')}
-                  className={tab === 'console' ? 'text-red-400' : 'hover:text-slate-300'}
-                >
-                  Console {output.length ? `(${output.length})` : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('problems')}
-                  className={tab === 'problems' ? 'text-red-400' : 'hover:text-slate-300'}
-                >
-                  Problems {diagnostics.length ? `(${diagnostics.length})` : ''}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setResultsOpen(false)}
-                  className="ml-auto shrink-0 text-[10px] normal-case tracking-normal text-slate-500 hover:text-white"
-                  aria-label="Collapse output"
-                >
-                  Hide ▾
-                </button>
-              </div>
-              <div ref={outputRef} className="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs leading-6">
-                {tab === 'console' ? (
-                  output.length ? (
-                    output.map((line, index) => (
-                      <pre
-                        key={index}
-                        className={`mb-1 whitespace-pre-wrap break-words ${
-                          line.kind === 'err'
-                            ? 'text-red-400'
-                            : line.kind === 'system'
-                            ? 'text-slate-500'
-                            : 'text-emerald-300'
-                        }`}
-                      >
-                        {line.text}
-                      </pre>
-                    ))
-                  ) : (
-                    <p className="text-slate-600">
-                      Press Run (Ctrl+Enter) to execute {active.name}.
-                    </p>
-                  )
-                ) : diagnostics.length ? (
-                  <div className="space-y-1.5">
-                    {diagnostics.map((item, index) => (
-                      <button
-                        key={`${item.line}-${index}`}
-                        type="button"
-                        onClick={() => jumpTo(item)}
-                        className="flex w-full items-start gap-2 rounded-lg border border-red-900/50 bg-red-950/20 px-2.5 py-2 text-left hover:border-red-500/60"
-                      >
-                        <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
-                        <span className="min-w-0">
-                          <span className="block text-[11px] font-bold text-red-300">
-                            {item.file || active.name}:{item.line}:{item.column}
-                          </span>
-                          <span className="block whitespace-pre-wrap break-words text-slate-300">
-                            {item.message}
-                          </span>
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="flex items-center gap-2 text-emerald-400/80">
-                    <CheckCircle2 className="h-4 w-4" /> No problems reported.
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {preview && (
-              <div className="flex w-full shrink-0 min-w-0 flex-col border-t border-slate-800 sm:w-1/2 sm:border-l sm:border-t-0">
-                <div className="flex-none border-b border-slate-800 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                  Preview
+            <div className="flex h-[clamp(150px,30vh,36%)] min-h-[150px] flex-none flex-col overflow-y-auto border-t border-slate-800 bg-slate-950 sm:min-h-[180px] sm:flex-row sm:overflow-hidden">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <div className="flex flex-none items-center gap-2 overflow-x-auto border-b border-slate-800 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 no-scrollbar sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setTab('console')}
+                    className={tab === 'console' ? 'text-red-400' : 'hover:text-slate-300'}
+                  >
+                    Console {output.length ? `(${output.length})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTab('problems')}
+                    className={tab === 'problems' ? 'text-red-400' : 'hover:text-slate-300'}
+                  >
+                    Problems {diagnostics.length ? `(${diagnostics.length})` : ''}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setResultsOpen(false)}
+                    className="ml-auto shrink-0 text-[10px] normal-case tracking-normal text-slate-500 hover:text-white"
+                    aria-label="Collapse output"
+                  >
+                    Hide ▾
+                  </button>
                 </div>
-                {language.id === 'html' ? (
-                  <div className="min-h-0 flex-1 overflow-auto">
-                    <iframe
-                      key={previewToken.current}
-                      title="HTML preview"
-                      srcDoc={preview}
-                      sandbox="allow-scripts allow-modals"
-                      className="h-full min-h-[200px] w-full min-w-[600px] bg-white"
-                    />
-                  </div>
-                ) : (
-                  <div
-                    className="prose prose-slate prose-invert min-h-0 flex-1 overflow-auto text-xs"
-                    dangerouslySetInnerHTML={{ __html: preview }}
-                  />
-                )}
+                <div ref={outputRef} className="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs leading-6">
+                  {tab === 'console' ? (
+                    output.length ? (
+                      output.map((line, index) => (
+                        <pre
+                          key={index}
+                          className={`mb-1 whitespace-pre-wrap break-words ${
+                            line.kind === 'err'
+                              ? 'text-red-400'
+                              : line.kind === 'system'
+                              ? 'text-slate-500'
+                              : 'text-emerald-300'
+                          }`}
+                        >
+                          {line.text}
+                        </pre>
+                      ))
+                    ) : (
+                      <p className="text-slate-600">
+                        Press Run (Ctrl+Enter) to execute {active?.name}.
+                      </p>
+                    )
+                  ) : diagnostics.length ? (
+                    <div className="space-y-1.5">
+                      {diagnostics.map((item, index) => (
+                        <button
+                          key={`${item.line}-${index}`}
+                          type="button"
+                          onClick={() => jumpTo(item)}
+                          className="flex w-full items-start gap-2 rounded-lg border border-red-900/50 bg-red-950/20 px-2.5 py-2 text-left hover:border-red-500/60"
+                        >
+                          <CircleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-red-400" />
+                          <span className="min-w-0">
+                            <span className="block text-[11px] font-bold text-red-300">
+                              {item.file || active?.name}:{item.line}:{item.column}
+                            </span>
+                            <span className="block whitespace-pre-wrap break-words text-slate-300">
+                              {item.message}
+                            </span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="flex items-center gap-2 text-emerald-400/80">
+                      <CheckCircle2 className="h-4 w-4" /> No problems reported.
+                    </p>
+                  )}
+                </div>
               </div>
-            )}
-          </div>
+
+              {preview && (
+                <div className="flex w-full min-w-0 shrink-0 flex-col border-t border-slate-800 sm:w-1/2 sm:border-l sm:border-t-0">
+                  <div className="flex-none border-b border-slate-800 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                    Preview
+                  </div>
+                  {language.id === 'html' ? (
+                    <div className="min-h-0 flex-1 overflow-auto">
+                      <iframe
+                        key={previewToken.current}
+                        title="HTML preview"
+                        srcDoc={preview}
+                        sandbox="allow-scripts allow-modals"
+                        className="h-full min-h-[220px] w-full bg-white"
+                      />
+                    </div>
+                  ) : (
+                    <div
+                      className="prose prose-slate prose-invert min-h-0 flex-1 overflow-auto text-xs"
+                      dangerouslySetInnerHTML={{ __html: preview }}
+                    />
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
 
-      {/* Status bar */}
-      <div className="flex flex-none items-center gap-4 border-t border-slate-800 bg-slate-950 px-3 py-1 text-[11px] text-slate-500">
+      <div className="flex flex-none items-center gap-3 border-t border-slate-800 bg-slate-950 px-3 py-1 text-[11px] text-slate-500">
         <span
           className={`min-w-0 truncate ${
             running ? 'text-amber-400' : diagnostics.length ? 'text-red-400' : 'text-emerald-400'
@@ -738,124 +1827,127 @@ const IdeWorkspace = ({ initialLanguage = null, heading = 'Free online IDE' }) =
           ● {status}
         </span>
         <span className="hidden sm:inline">{language.label}</span>
-        <span className="hidden sm:inline">
-          {active.name} · Ln {cursor.line}, Col {cursor.column}
+        <span className="hidden max-w-[22rem] truncate sm:inline">
+          {active ? nodePath(project.nodes, active.id) : ''} · Ln {cursor.line}, Col{' '}
+          {cursor.column}
         </span>
-        <span className="hidden md:inline">
+        <span className="hidden lg:inline">
           {language.mode === 'remote' ? 'Free remote runner' : 'Runs in your browser'}
         </span>
-        <span className="ml-auto hidden sm:inline">Autosaved locally</span>
-        <span className="hidden text-slate-600 sm:inline">Reload blocked · use Exit IDE</span>
-        <span className="text-slate-600 sm:hidden">Exit IDE to reload</span>
+        <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex">
+          {scope === 'cloud' ? 'Cloud autosave' : 'Browser autosave'} · Reload blocked
+        </span>
+        <span className="shrink-0 text-slate-600 sm:hidden">Exit IDE to reload</span>
       </div>
 
-      {/* New-file dialog. A centered popup is used instead of a dropdown
-          because the tab bar scrolls horizontally and clipped the menu. */}
-      {newFileOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Create a new file"
-          onClick={() => setNewFileOpen(false)}
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm"
-        >
+      <NodeMenu
+        menu={contextMenu}
+        onClose={() => setContextMenu(null)}
+        onNewFile={(node) =>
+          openNewFileDialog(node.kind === 'folder' ? node.id : node.parentId)
+        }
+        onNewFolder={(node) =>
+          openNewFolderDialog(node.kind === 'folder' ? node.id : node.parentId)
+        }
+        onRename={(node) => {
+          setRenamingId(node.id);
+          setContextMenu(null);
+          if (node.parentId) setExpanded((prev) => new Set(prev).add(node.parentId));
+        }}
+        onDuplicate={duplicateFileNode}
+        onDownload={downloadFileNode}
+        onDelete={requestDeleteNode}
+      />
+
+      <QuickOpen
+        open={quickOpen}
+        nodes={project.nodes}
+        onSelect={openFile}
+        onClose={() => setQuickOpen(false)}
+      />
+
+      <NewProjectDialog
+        key={newProjectOpen ? 'new-project-open' : 'new-project-closed'}
+        open={newProjectOpen}
+        onClose={() => setNewProjectOpen(false)}
+        onCreate={createNewProject}
+        initialLanguage={initialLanguageRef.current || 'javascript'}
+        projectCount={projects.length}
+        limit={projectLimit}
+      />
+
+      <RenameProjectDialog
+        open={renameProjectOpen}
+        currentName={project.name}
+        onClose={() => setRenameProjectOpen(false)}
+        onRename={renameActiveProject}
+      />
+
+      <ImportDialog
+        open={importOpen}
+        onClose={() => setImportOpen(false)}
+        onImport={importProject}
+      />
+
+      <NewFileDialog
+        open={newFileOpen}
+        onClose={() => setNewFileOpen(false)}
+        onCreate={createFileFromDialog}
+        language={newFileLanguage}
+        onLanguage={setNewFileLanguage}
+        name={newFileName}
+        onName={setNewFileName}
+        folders={folders}
+        parentId={newFileParent}
+        onParent={setNewFileParent}
+        defaultName={defaultNewFile}
+      />
+
+      <NewFolderDialog
+        open={newFolderOpen}
+        location={folderPath}
+        onClose={() => setNewFolderOpen(false)}
+        onCreate={createFolder}
+      />
+
+      <ConfirmDialog
+        open={Boolean(confirm)}
+        title={
+          confirm?.kind === 'project'
+            ? 'Delete this project?'
+            : `Delete ${confirm?.node?.name || 'this item'}?`
+        }
+        description={
+          confirm?.kind === 'project'
+            ? 'This deletes the project and every file in it. Export a copy first if you might need it.'
+            : 'The item and anything inside it will be removed from this project.'
+        }
+        confirmLabel="Delete"
+        onClose={() => setConfirm(null)}
+        onConfirm={confirmDelete}
+      />
+
+      {notice && (
+        <div className="pointer-events-none fixed inset-x-0 bottom-9 z-[140] flex justify-center px-3">
           <div
-            onClick={(event) => event.stopPropagation()}
-            className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
+            role="status"
+            className={`pointer-events-auto flex w-full max-w-md items-start gap-2 rounded-xl border px-3 py-2 text-[11px] shadow-2xl ${
+              notice.tone === 'error'
+                ? 'border-red-800 bg-red-950/95 text-red-200'
+                : notice.tone === 'success'
+                ? 'border-emerald-800 bg-emerald-950/95 text-emerald-200'
+                : 'border-slate-700 bg-slate-900/95 text-slate-200'
+            }`}
           >
-            <div className="flex flex-none items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
-              <div>
-                <h2 className="text-sm font-bold text-white">New file</h2>
-                <p className="mt-0.5 text-[11px] text-slate-400">
-                  Pick a language, then choose a name. Every language has a runnable starter.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNewFileOpen(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-white"
-                aria-label="Close new file dialog"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-none border-b border-slate-800 px-4 py-3">
-              <label htmlFor="new-file-name" className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
-                File name
-              </label>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <input
-                  id="new-file-name"
-                  value={newName}
-                  onChange={(event) => {
-                    setNameTouched(true);
-                    setNewName(event.target.value);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') addFile(newLanguage, newName);
-                  }}
-                  spellCheck={false}
-                  className="min-w-0 flex-1 rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs text-white outline-none focus:border-red-500"
-                  placeholder={nextFileName(files, newLanguage)}
-                  aria-label="New file name"
-                />
-                <span className="rounded-lg border border-slate-700 px-2 py-1 text-[11px] text-slate-400">
-                  {getLanguage(newLanguage).label} · .{getLanguage(newLanguage).ext}
-                </span>
-              </div>
-            </div>
-
-            <div className="min-h-0 flex-1 space-y-5 overflow-auto px-4 py-4">
-              {MODE_GROUPS.map((group) => {
-                const items = LANGUAGES.filter((item) => item.mode === group.mode);
-                if (!items.length) return null;
-                return (
-                  <section key={group.mode}>
-                    <h3 className="mb-2 flex flex-wrap items-baseline gap-2 text-[11px] font-bold uppercase tracking-widest text-slate-400">
-                      {group.label}
-                      <span className="text-[10px] font-normal normal-case tracking-normal text-slate-600">
-                        {group.hint}
-                      </span>
-                    </h3>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {items.map((item) => (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => chooseNewLanguage(item.id)}
-                          className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
-                            newLanguage === item.id
-                              ? 'border-red-500 bg-red-600/15 text-white'
-                              : 'border-slate-700 bg-slate-950/60 text-slate-300 hover:border-slate-500 hover:text-white'
-                          }`}
-                        >
-                          <span className="font-semibold">{item.label}</span>
-                          <span className="font-mono text-[10px] text-slate-500">.{item.ext}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-none flex-wrap justify-end gap-2 border-t border-slate-800 px-4 py-3">
-              <button
-                type="button"
-                onClick={() => setNewFileOpen(false)}
-                className="rounded-lg border border-slate-700 px-3 py-2 text-xs text-slate-300 hover:bg-slate-800"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => addFile(newLanguage, newName)}
-                className="min-w-0 truncate rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
-              >
-                Create {newName || nextFileName(files, newLanguage)}
-              </button>
-            </div>
+            <span className="min-w-0 flex-1 leading-5">{notice.text}</span>
+            <button
+              type="button"
+              onClick={() => setNotice(null)}
+              className="shrink-0 rounded p-0.5 opacity-70 hover:opacity-100"
+              aria-label="Dismiss message"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           </div>
         </div>
       )}

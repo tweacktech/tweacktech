@@ -144,11 +144,29 @@ export const LANGUAGES = [
     judge0: 108,
     starter: `fn main() {\n    let courses = ["Go", "React", "TypeScript"];\n    for (index, name) in courses.iter().enumerate() {\n        println!("{}. {}", index + 1, name);\n    }\n}`,
   },
+  {
+    id: 'text',
+    label: 'Plain text',
+    ext: 'txt',
+    mode: 'text',
+    starter: `Notes, configuration and project files live here.\n`,
+  },
 ];
 
 export const LANGUAGE_BY_ID = Object.fromEntries(LANGUAGES.map((item) => [item.id, item]));
 
+export const LANGUAGE_BY_EXT = Object.fromEntries(
+  LANGUAGES.map((item) => [item.ext.toLowerCase(), item.id]),
+);
+
 export const getLanguage = (id) => LANGUAGE_BY_ID[id] || LANGUAGES[0];
+
+/** Infer a language from a file name, falling back to plain text. */
+export const languageFromName = (name, fallback = 'text') => {
+  const match = /\.([A-Za-z0-9]+)$/.exec(String(name || '').trim());
+  if (!match) return LANGUAGE_BY_ID[fallback] ? fallback : 'text';
+  return LANGUAGE_BY_EXT[match[1].toLowerCase()] || (LANGUAGE_BY_ID[fallback] ? fallback : 'text');
+};
 
 export const nextFileName = (files, language) => {
   const { ext } = getLanguage(language);

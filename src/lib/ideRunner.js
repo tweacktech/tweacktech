@@ -8,6 +8,12 @@
  */
 import DOMPurify from 'dompurify';
 import { getLanguage } from './ideLanguages';
+import {
+  buildHtmlPreview,
+  javascriptBundle,
+  nodePath,
+  pythonProjectFiles,
+} from './ideProjects';
 
 const CDN = 'https://cdn.jsdelivr.net';
 const RUNTIMES = {
@@ -254,13 +260,65 @@ const parsePythonTraceback = (text, filename) => {
   return [diagnostic(summary, last.line, 1, 'error', filename)];
 };
 
-const runPython = async (code, filename, signal) => {
+const runPython = async (code, filename, signal, pythonFiles = []) => {
   const py = await ensureScript(RUNTIMES.python, () =>
     window.loadPyodide({ indexURL: PYODIDE_INDEX }),
   );
   if (signal?.aborted) return { lines: [], diagnostics: [], preview: null };
   const lines = [{ kind: 'system', text: 'Python is running locally via Pyodide.' }];
   const diagnostics = [];
+  const loaded = [];
+  const activeDir = String(filename).includes('/')
+    ? `/home/pyodide/${String(filename).slice(0, String(filename).lastIndexOf('/'))}`
+    : '/home/pyodide';
+  if (pythonFiles.length) {
+    pythonFiles.forEach((item) => {
+      const path = `/home/pyodide/${item.path}`;
+      const dir = path.slice(0, path.lastIndexOf('/'));
+      try {
+        py.FS.mkdirTree(dir);
+        py.FS.writeFile(path, item.code, { encoding: 'utf8' });
+        if (item.path !== filename) loaded.push(item.path);
+      } catch (error) {
+        lines.push({
+          kind: 'err',
+          text: `Could not load ${item.path}: ${error?.message || error}`,
+        });
+      }
+    });
+    const moduleNames = Array.from(
+      new Set(
+        pythonFiles.map(
+          (item) =>
+            item.path
+              .replace(/\.py$/i, '')
+              .split('/')
+              .pop(),
+        ),
+      ),
+    ).filter(Boolean);
+    try {
+      py.runPython(
+        `import os, sys\nos.makedirs(${JSON.stringify(
+          activeDir,
+        )}, exist_ok=True)\nos.chdir(${JSON.stringify(
+          activeDir,
+        )})\nif ${JSON.stringify(activeDir)} not in sys.path:\n    sys.path.insert(0, ${JSON.stringify(
+          activeDir,
+        )})\nfor _name in ${JSON.stringify(
+          moduleNames,
+        )}:\n    sys.modules.pop(_name, None)\n`,
+      );
+    } catch {
+      /* a runtime without os is still able to run the active file */
+    }
+    if (loaded.length) {
+      lines.push({
+        kind: 'system',
+        text: `Loaded ${loaded.join(', ')} from this project.`,
+      });
+    }
+  }
   py.setStdout({ batched: (text) => lines.push({ kind: 'out', text }) });
   py.setStderr({ batched: (text) => lines.push({ kind: 'err', text }) });
   try {
@@ -556,9 +614,10 @@ const runRemote = async (language, code, filename, signal) => {
 /**
  * Run one file. `onProgress` receives status strings while runtimes load.
  */
-export const runFile = async ({ file, onProgress = () => {} }) => {
+export const runFile = async ({ file, project, onProgress = () => {} }) => {
   const lang = getLanguage(file.language);
   const code = String(file.code || '');
+  const filePath = project ? nodePath(project.nodes, file.id) || file.name : file.name;
   if (!code.trim()) return { lines: [], diagnostics: [], preview: null };
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
@@ -570,7 +629,22 @@ export const runFile = async ({ file, onProgress = () => {} }) => {
     }
     if (lang.id === 'javascript') {
       onProgress('Running in sandbox…');
-      return await runBrowserJavaScript(code, file.name, controller.signal);
+      const bundle = javascriptBundle(project, file);
+      const result = await runBrowserJavaScript(
+        bundle?.code || code,
+        file.name,
+        controller.signal,
+      );
+      if (bundle) {
+        result.lines = [
+          {
+            kind: 'system',
+            text: `Loaded ${bundle.modules.length} JavaScript modules with require().`,
+          },
+          ...result.lines,
+        ];
+      }
+      return result;
     }
     if (lang.id === 'typescript') {
       onProgress('Loading TypeScript compiler…');
@@ -578,7 +652,8 @@ export const runFile = async ({ file, onProgress = () => {} }) => {
     }
     if (lang.id === 'python') {
       onProgress('Loading Python runtime…');
-      return await runPython(code, file.name, controller.signal);
+      const files = project ? pythonProjectFiles(project) : [];
+      return await runPython(code, filePath, controller.signal, files);
     }
     if (lang.id === 'sql') {
       onProgress('Loading SQL runtime…');
@@ -598,10 +673,26 @@ export const runFile = async ({ file, onProgress = () => {} }) => {
     }
     if (lang.id === 'css') return runCssPreview(code);
     if (lang.id === 'html') {
+      const preview = project
+        ? buildHtmlPreview(project, file)
+        : { code, linked: [], missing: [] };
+      const lines = [];
+      if (preview.linked.length) {
+        lines.push({
+          kind: 'system',
+          text: `Linked ${preview.linked.join(', ')} from this project.`,
+        });
+      }
+      if (preview.missing.length) {
+        lines.push({
+          kind: 'err',
+          text: `Not found in this project: ${preview.missing.join(', ')}`,
+        });
+      }
       return {
-        lines: [],
+        lines,
         diagnostics: [],
-        preview: code,
+        preview: preview.code,
         rawDocument: true,
       };
     }

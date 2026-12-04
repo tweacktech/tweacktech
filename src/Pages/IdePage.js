@@ -14,13 +14,13 @@ const GUIDE_KEY = 'tweack-ide-guide-open';
 const IdePage = () => {
   const { language } = useParams();
   const page = getIdePage(language);
-  // The guide is visible for first-time visitors and crawlers. Once a reader
-  // hides it, the choice sticks so the editor keeps the full screen.
+  // The guide is hidden by default. Once a reader opens it they can dismiss it
+  // for good; it stays reachable from the IDE header help button.
   const [guideOpen, setGuideOpen] = useState(() => {
     try {
-      return localStorage.getItem(GUIDE_KEY) !== 'closed';
+      return localStorage.getItem(GUIDE_KEY) === 'open';
     } catch {
-      return true;
+      return false;
     }
   });
 
@@ -48,97 +48,121 @@ const IdePage = () => {
   if (!page) return <Navigate to="/ide" replace />;
 
   return (
-    <>
-      <div className="h-[100dvh]">
-        <IdeWorkspace initialLanguage={page.languageId} heading={page.h1} />
-      </div>
-
-      <div className="border-t border-slate-800 bg-slate-950 px-5 py-2 text-center">
-        <button
-          type="button"
-          onClick={() => setGuide(!guideOpen)}
-          className="text-xs font-semibold text-slate-300 hover:text-white"
-          aria-expanded={guideOpen}
-        >
-          {guideOpen ? 'Hide this guide and keep the full-screen IDE' : 'Show the IDE guide'}
-        </button>
+    <div className="flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-slate-950">
+      <div className="min-h-0 flex-1">
+        <IdeWorkspace
+          initialLanguage={page.languageId}
+          heading={page.h1}
+          guideOpen={guideOpen}
+          onToggleGuide={setGuide}
+        />
       </div>
 
       {guideOpen && (
-      <article className="border-t border-slate-800 bg-white text-slate-800 dark:bg-slate-950 dark:text-slate-200">
-        <div className="mx-auto max-w-3xl px-5 py-12">
-          <p className="text-xs font-bold uppercase tracking-widest text-red-600">TweackTech IDE</p>
-          <p className="mt-3 text-lg leading-relaxed text-slate-600 dark:text-slate-300">{page.intro}</p>
+        <article className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white text-slate-800 dark:bg-slate-950 dark:text-slate-200">
+          <div className="mx-auto min-h-0 w-full max-w-3xl px-5 py-12">
+            <p className="text-xs font-bold uppercase tracking-widest text-red-600">TweackTech IDE</p>
+            <p className="mt-3 text-lg leading-relaxed text-slate-600 dark:text-slate-300">{page.intro}</p>
 
-          <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">What you can do here</h2>
-          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            {page.points.map((point) => (
-              <li key={point}>{point}</li>
-            ))}
-          </ul>
+            <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">What you can do here</h2>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              {page.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
 
-          <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">Choose a language</h2>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-            Each language opens in this same IDE. JavaScript, TypeScript, Python and SQL run on your device. Compiled languages run when you press Run.
-          </p>
-          <ul className="mt-4 flex flex-wrap gap-2">
-            <li>
-              <Link
-                to="/ide"
-                className={`inline-block rounded-full border px-3 py-1 text-sm ${
-                  !page.languageId
-                    ? 'border-red-600 bg-red-600 text-white'
-                    : 'border-slate-300 text-slate-700 hover:border-red-500 dark:border-slate-700 dark:text-slate-200'
-                }`}
-              >
-                All languages
-              </Link>
-            </li>
-            {ideLanguages.map((item) => (
-              <li key={item.id}>
+            <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">
+              Projects, folders and saving
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              The editor is organised into projects. Each project has its own folder tree,
+              open tabs and entry file, so a website, a Python exercise and a SQL practice
+              set can live side by side. Use the project menu to create, rename, duplicate,
+              export or delete a project, and the explorer to add folders and files.
+            </p>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              <li>
+                Start from a website, Python, JavaScript, TypeScript or SQL template, or a
+                single runnable file in any supported language.
+              </li>
+              <li>
+                Import a ZIP, a folder, loose text files, a JSON export or the old browser
+                workspace. Export the current project as JSON or ZIP whenever you want a
+                copy on your computer.
+              </li>
+              <li>
+                Guests can keep 12 projects in this browser. Signing in saves up to 40
+                projects to your account and carries existing browser projects across, so
+                the same folders open on another device.
+              </li>
+              <li>
+                Autosave runs while you type. The save badge in the header shows whether the
+                current project is saved locally, syncing or waiting to retry.
+              </li>
+            </ul>
+
+            <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">Choose a language</h2>
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+              Each language opens in this same IDE. JavaScript, TypeScript, Python and SQL run on your device. Compiled languages run when you press Run.
+            </p>
+            <ul className="mt-4 flex flex-wrap gap-2">
+              <li>
                 <Link
-                  to={`/ide/${item.id}`}
+                  to="/ide"
                   className={`inline-block rounded-full border px-3 py-1 text-sm ${
-                    item.id === page.languageId
+                    !page.languageId
                       ? 'border-red-600 bg-red-600 text-white'
                       : 'border-slate-300 text-slate-700 hover:border-red-500 dark:border-slate-700 dark:text-slate-200'
                   }`}
                 >
-                  {item.label} IDE
+                  All languages
                 </Link>
               </li>
-            ))}
-          </ul>
+              {ideLanguages.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    to={`/ide/${item.id}`}
+                    className={`inline-block rounded-full border px-3 py-1 text-sm ${
+                      item.id === page.languageId
+                        ? 'border-red-600 bg-red-600 text-white'
+                        : 'border-slate-300 text-slate-700 hover:border-red-500 dark:border-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {item.label} IDE
+                  </Link>
+                </li>
+              ))}
+            </ul>
 
-          <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">Questions</h2>
-          <div className="mt-4 space-y-3">
-            {page.faq.map((item) => (
-              <details key={item.q} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800" open>
-                <summary className="cursor-pointer font-semibold text-slate-900 dark:text-white">{item.q}</summary>
-                <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{item.a}</p>
-              </details>
-            ))}
+            <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">Questions</h2>
+            <div className="mt-4 space-y-3">
+              {page.faq.map((item) => (
+                <details key={item.q} className="rounded-xl border border-slate-200 p-4 dark:border-slate-800" open>
+                  <summary className="cursor-pointer font-semibold text-slate-900 dark:text-white">{item.q}</summary>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{item.a}</p>
+                </details>
+              ))}
+            </div>
+
+            <p className="mt-10 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+              When you want a full course instead of a scratch file, start with the{' '}
+              <Link to="/courses" className="font-semibold text-red-600 hover:underline">
+                TweackTech course catalogue
+              </Link>
+              . Lessons include the same kind of runnable examples, plus quizzes and a certificate.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => setGuide(false)}
+              className="mt-10 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:border-red-500 hover:text-red-600 dark:border-slate-700 dark:text-slate-200"
+            >
+              Done reading — hide this guide
+            </button>
           </div>
-
-          <p className="mt-10 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            When you want a full course instead of a scratch file, start with the{' '}
-            <Link to="/courses" className="font-semibold text-red-600 hover:underline">
-              TweackTech course catalogue
-            </Link>
-            . Lessons include the same kind of runnable examples, plus quizzes and a certificate.
-          </p>
-
-          <button
-            type="button"
-            onClick={() => setGuide(false)}
-            className="mt-10 rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 hover:border-red-500 hover:text-red-600 dark:border-slate-700 dark:text-slate-200"
-          >
-            Done reading — hide this guide
-          </button>
-        </div>
-      </article>
+        </article>
       )}
-    </>
+    </div>
   );
 };
 

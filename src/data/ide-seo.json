@@ -4,14 +4,16 @@
     "path": "/ide",
     "h1": "Free online IDE",
     "title": "Free Online IDE — Write and Run Code in Your Browser",
-    "description": "Use TweackTech's free online IDE to write and run JavaScript, Python, TypeScript, SQL, HTML, CSS, Java, C, C++, Go, PHP, Ruby and Rust in your browser. No download, account or payment.",
+    "description": "Use TweackTech's free online IDE to write and run JavaScript, Python, TypeScript, SQL, HTML, CSS, Java, C, C++, Go, PHP, Ruby and Rust in your browser. Organise work into projects with folders, import an existing project and sync it when you sign in.",
     "keywords": "online IDE, free online IDE, browser IDE, code editor online, web IDE, online compiler, JavaScript IDE, Python IDE, run code online",
-    "intro": "TweackTech's free online IDE is a multi-file code editor that runs in the browser. Open it, pick a language, press Run, and read the console or a live preview. Nothing to install, and you do not need an account.",
+    "intro": "TweackTech's free online IDE is a multi-file code editor with real project folders. Open it, start from a template or import a project, press Run, and read the console or a live preview. Scratching a quick script needs no account; signing in keeps your projects on every device.",
     "points": [
+      "Create projects with folders and nested files, open several tabs and jump to any file with Ctrl+P.",
+      "Start from a website template with linked HTML, CSS and JavaScript, a multi-file Python project, a CommonJS JavaScript app, TypeScript, SQL practice or a single runnable file.",
       "JavaScript, TypeScript, Python and SQL run on your own device, so a short script does not wait on a server.",
-      "HTML, CSS and Markdown render a live preview. JSON and YAML are checked and the error points at the bad line.",
-      "PHP, Go, Bash, C, C++, Java, C#, Ruby and Rust compile on a free remote runner, and compiler errors come back with a line number when the toolchain reports one.",
-      "Keep several files open, rename them, and switch languages per file. The workspace stays in this browser until you reset it.",
+      "HTML, CSS and Markdown render a live preview. Linked local stylesheets and scripts are inlined, so the preview is the whole project, not just the open tab.",
+      "Import a ZIP, a folder, loose text files, a JSON export or the old browser workspace. Export any project as JSON or ZIP when you want it offline.",
+      "Guests can keep 12 projects in this browser. Sign in to sync up to 40 projects across devices and carry existing browser projects into the account.",
       "Press Ctrl+Enter or Cmd+Enter to run. Click a problem to jump to that line."
     ],
     "faq": [
@@ -29,7 +31,15 @@
       },
       {
         "q": "Does my code stay on this device?",
-        "a": "Files are saved in this browser. Languages that need a compiler are sent to a public code runner only when you press Run, so that runner can compile them."
+        "a": "Guests' projects are saved in this browser. When you sign in, projects are saved to your account so they follow you to another device. Languages that need a compiler are sent to a public code runner only when you press Run."
+      },
+      {
+        "q": "Can I keep more than one project?",
+        "a": "Yes. The workspace is organised into projects, each with its own folders, files and open tabs. Guests can keep 12 projects in this browser; a free account syncs up to 40 projects across devices."
+      },
+      {
+        "q": "Can I import a project I started somewhere else?",
+        "a": "Yes. Import a ZIP archive, a folder, individual text files, a JSON export or the older TweackTech browser workspace. Dependency folders, build output and binary files are skipped, and the folder structure is kept."
       }
     ]
   },
