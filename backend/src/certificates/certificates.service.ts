@@ -262,9 +262,22 @@ export class CertificatesService {
   }
 
   private apiOrigin() {
-    return (
-      this.config.get<string>('API_URL') || 'https://tweacktech-api.vercel.app'
+    const configured = (
+      this.config.get<string>('PUBLIC_API_URL') ||
+      this.config.get<string>('API_URL') ||
+      ''
     ).replace(/\/$/, '');
+    if (!configured) return 'https://tweacktech-api.vercel.app';
+    // Vercel injects the deployment-specific host into API_URL, which would
+    // make every credential point at the deployment that happened to issue it.
+    // Credential IDs must stay stable, so fall back to the canonical API host.
+    if (
+      /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(configured) &&
+      !configured.startsWith('https://tweacktech-api.')
+    ) {
+      return 'https://tweacktech-api.vercel.app';
+    }
+    return configured;
   }
 
   publicKeys() {

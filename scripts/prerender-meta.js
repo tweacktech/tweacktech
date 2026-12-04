@@ -723,10 +723,12 @@ const list = (items) =>
   `<ul style="margin:0 0 14px;padding-left:22px">${items
     .map((item) => `<li style="margin-bottom:8px">${esc(item)}</li>`)
     .join('')}</ul>`;
-const card = (title, description, meta = '') =>
-  `<article class="pr-card" style="border:1px solid transparent;border-radius:12px;padding:16px;margin-bottom:12px"><h3 style="margin:0 0 6px;font-size:17px">${esc(
-    title,
-  )}</h3>${description ? `<p class="pr-lead" style="margin:0;font-size:14px">${esc(plain(description))}</p>` : ''}${
+const card = (title, description, meta = '', href = '') =>
+  `<article class="pr-card" style="border:1px solid transparent;border-radius:12px;padding:16px;margin-bottom:12px"><h3 style="margin:0 0 6px;font-size:17px">${
+    href
+      ? `<a href="${esc(href)}" style="text-decoration:none">${esc(title)}</a>`
+      : esc(title)
+  }</h3>${description ? `<p class="pr-lead" style="margin:0;font-size:14px">${esc(plain(description))}</p>` : ''}${
     meta ? `<p class="pr-meta" style="margin:6px 0 0;font-size:13px">${esc(meta)}</p>` : ''
   }</article>`;
 
@@ -836,8 +838,9 @@ const staticContent = (path, data) => {
                     course.title,
                     course.shortDescription || course.description,
                     `${course.level || 'All levels'} · ${course.totalLessons || 0} lessons · ${
-                      course.type === 'FREE' ? 'Free to start' : 'Paid course'
+                      course.type === 'FREE' ? 'Free course' : 'Paid course'
                     }`,
+                    `/courses/${course.id}`,
                   ),
                 )
                 .join('')
@@ -931,7 +934,7 @@ const staticContent = (path, data) => {
             'Each module ends in a ten-question quiz. You need eight correct answers (80%) to unlock the next module.',
             'You can retake a quiz as often as you need. Every answer includes a short explanation.',
             'A course is complete when every lesson is opened and every module quiz is passed.',
-            'Paid courses issue a verifiable certificate once the course is complete and payment is settled.',
+            'Certificates are issued on completion. For paid courses the certificate is released once any outstanding payment is settled; payment never blocks access to lessons.',
             'Every certificate has a public verification page and a signed Open Badges 3.0 credential.',
           ]),
         ],
@@ -971,11 +974,7 @@ const staticContent = (path, data) => {
             paragraph(
               `${course.title} is a ${String(course.level || 'all-level').toLowerCase()} course with ${
                 course.totalLessons || modules.reduce((sum, module) => sum + arr(module.lessons).length, 0)
-              } lessons across ${modules.length || 4} modules. ${
-                course.type === 'FREE'
-                  ? 'This course is free and you can enrol directly.'
-                  : 'Enrolment opens after your payment is verified or approved by our team.'
-              }`,
+              } lessons across ${modules.length || 4} modules. Every course opens for direct enrolment, and payment is optional — it never blocks access to lessons.`,
             ),
         ],
         [
@@ -1025,6 +1024,10 @@ const staticContent = (path, data) => {
             'Complete every lesson and pass each module quiz to unlock a certificate you can share and verify online.',
           ),
         ],
+        [
+          'Start this course',
+          `<p style="margin:0 0 12px">Open the course page to enrol, or read the printable syllabus first. Enrolment is direct and payment is optional — it never blocks access to lessons.</p><p><a href="/courses/${course.id}" style="font-weight:600">Open ${esc(course.title)}</a> &middot; <a href="/courses/${course.id}/syllabus" style="font-weight:600">Read the syllabus</a></p>`,
+        ],
       ],
     );
   }
@@ -1043,7 +1046,14 @@ const staticContent = (path, data) => {
           'Latest articles',
           blog.length
             ? blog
-                .map((post) => card(post.title, post.excerpt || post.content, post.category?.name || ''))
+                .map((post) =>
+                  card(
+                    post.title,
+                    post.excerpt || post.content,
+                    post.category?.name || '',
+                    `/blog/${post.slug}`,
+                  ),
+                )
                 .join('')
             : paragraph('Read tutorials and career guides from the TweackTech team.'),
         ],
@@ -1296,12 +1306,12 @@ const staticContent = (path, data) => {
         [
           'Payments and certificates',
           paragraph(
-            'Paid courses unlock after payment approval. Certificates are issued when every lesson is complete and all module quizzes are passed.',
+            'Every course opens for direct enrolment, and payment is optional — it never blocks access to lessons. Certificates are issued when every lesson is complete and all module quizzes are passed; for paid courses the certificate is released once any outstanding payment is settled.',
           ),
         ],
         [
           'Contact support',
-          paragraph('Email tweacktech@gmail.com or open a ticket from your dashboard for personalised help.'),
+          paragraph('Email tweackchech@gmail.com or open a ticket from your dashboard for personalised help.'),
         ],
       ],
     ],
@@ -1386,7 +1396,7 @@ const staticContent = (path, data) => {
         [
           'Accounts and enrolment',
           paragraph(
-            'You are responsible for your account credentials. Free courses can be started without payment; paid courses unlock after payment approval.',
+            'You are responsible for your account credentials. Every course opens for direct enrolment, and payment is optional — it never blocks access to lessons. Paid courses release the certificate once any outstanding payment is settled.',
           ),
         ],
         [
