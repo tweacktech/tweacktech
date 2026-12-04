@@ -99,6 +99,9 @@ const AboutPage = () => (
             <Link to="/jobs" className="btn-secondary">
               <Briefcase className="h-4 w-4" /> View jobs
             </Link>
+            <Link to="/recognition" className="btn-secondary">
+              <Award className="h-4 w-4" /> How credentials work
+            </Link>
           </div>
         </div>
 
@@ -128,7 +131,7 @@ const AboutPage = () => (
               {[
                 'Structured courses with slides, documents, PDFs, and video lessons',
                 'Assignments with instructor feedback and grading',
-                'Downloadable certificates on completion',
+                'Verifiable certificates with a public Open Badges 3.0 credential',
                 'A public talent hub and vetted job board',
                 'Live sessions and attendance tracking',
               ].map((item) => (

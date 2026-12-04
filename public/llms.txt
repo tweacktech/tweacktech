@@ -11,6 +11,7 @@
 - [Rust IDE](https://tweacktech.vercel.app/ide/rust): compile Rust snippets and map errors to lines.
 - [HTML IDE](https://tweacktech.vercel.app/ide/html): write documents with a live preview.
 - [Courses](https://tweacktech.vercel.app/courses): the full catalogue of beginner, intermediate and advanced tech courses.
+- [Recognition and credentials](https://tweacktech.vercel.app/recognition): how certificates are verified, the assessment standards and the Open Badges 3.0 credential.
 - [Student stories](https://tweacktech.vercel.app/testimonials): testimonies from learners who completed courses.
 - [Blog](https://tweacktech.vercel.app/blog): guides and career articles for developers.
 
@@ -26,3 +27,7 @@
 - [Contact](https://tweacktech.vercel.app/contact): get in touch with the team.
 - [FAQ](https://tweacktech.vercel.app/faq): answers to common questions.
 - [Support](https://tweacktech.vercel.app/support): help centre and tickets.
+- [Editorial policy](https://tweacktech.vercel.app/editorial-policy): how courses and articles are written, reviewed and corrected.
+- [Accessibility](https://tweacktech.vercel.app/accessibility): WCAG 2.2 AA target, known limitations and how to report a barrier.
+- [Security](https://tweacktech.vercel.app/security): responsible disclosure and safe harbour.
+- [Changelog](https://tweacktech.vercel.app/changelog): a dated record of platform changes.

@@ -16,6 +16,7 @@ import { canAccessAdminPath } from "./lib/permissions";
 const LandingPage = lazy(() => import("./Pages/LandingPage"));
 const CourseCatalog = lazy(() => import("./Pages/CourseCatalog"));
 const CourseDetail = lazy(() => import("./Pages/CourseDetail"));
+const CourseSyllabus = lazy(() => import("./Pages/CourseSyllabus"));
 const CoursePlayer = lazy(() => import("./Pages/CoursePlayer"));
 const Dashboard = lazy(() => import("./Pages/Dashboard"));
 const StaffDashboard = lazy(() => import("./Pages/StaffDashboard"));
@@ -49,6 +50,11 @@ const CalendarPage = lazy(() => import("./Pages/Calendar"));
 const Payments = lazy(() => import("./Pages/Payments"));
 const PaymentCallback = lazy(() => import("./Pages/PaymentCallback"));
 const VerifyCertificate = lazy(() => import("./Pages/VerifyCertificate"));
+const Recognition = lazy(() => import("./Pages/Recognition"));
+const EditorialPolicy = lazy(() => import("./Pages/EditorialPolicy"));
+const Accessibility = lazy(() => import("./Pages/Accessibility"));
+const Security = lazy(() => import("./Pages/Security"));
+const Changelog = lazy(() => import("./Pages/Changelog"));
 
 // Admin pages
 const AdminLayout = lazy(() => import("./Component/admin/AdminLayout"));
@@ -221,6 +227,7 @@ function AppRoutes() {
             <Route path="/landing" element={<LandingPage />} />
             <Route path="/courses" element={<CourseCatalog />} />
             <Route path="/courses/:courseId" element={<CourseDetail />} />
+            <Route path="/courses/:courseId/syllabus" element={<CourseSyllabus />} />
             <Route path="/courses/:courseId/lessons/:lessonId" element={<CoursePlayer />} />
             <Route path="/talent" element={<TalentHub />} />
             <Route path="/mentors" element={<MentorsPage />} />
@@ -242,6 +249,11 @@ function AppRoutes() {
             <Route path="/privacy" element={<PrivacyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/cookies" element={<CookiePolicyPage />} />
+            <Route path="/recognition" element={<Recognition />} />
+            <Route path="/editorial-policy" element={<EditorialPolicy />} />
+            <Route path="/accessibility" element={<Accessibility />} />
+            <Route path="/security" element={<Security />} />
+            <Route path="/changelog" element={<Changelog />} />
             <Route path="/verify/:code" element={<VerifyCertificate />} />
 
             {/* Auth */}

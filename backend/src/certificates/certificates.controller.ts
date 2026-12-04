@@ -2,6 +2,7 @@ import {
   Controller,
   Post,
   Get,
+  Header,
   Param,
   Query,
   UseGuards,
@@ -34,6 +35,27 @@ export class CertificatesController {
   @Get('my')
   async getMyCertificates(@CurrentUser() user: any) {
     return this.certificatesService.findMyCertificates(user.sub);
+  }
+
+  @Public()
+  @Get('keys')
+  @Header('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400')
+  keys() {
+    return this.certificatesService.publicKeys();
+  }
+
+  @Public()
+  @Get('stats')
+  @Header('Cache-Control', 'public, max-age=300, stale-while-revalidate=900')
+  stats() {
+    return this.certificatesService.stats();
+  }
+
+  @Public()
+  @Get('verify/:code/credential')
+  @Header('Cache-Control', 'public, max-age=60, stale-while-revalidate=600')
+  credential(@Param('code') code: string) {
+    return this.certificatesService.credential(code);
   }
 
   @Public()

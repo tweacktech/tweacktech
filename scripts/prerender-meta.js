@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ideCatalog = require('../src/data/ide-seo.json');
+const { breadcrumbGraph, courseGraph, faqGraph } = require('../src/lib/schema');
 
 /** SoftwareApplication + FAQ nodes, matching src/lib/ideCatalog.js. */
 const ideGraphFor = (page) => {
@@ -345,6 +346,36 @@ const buildRoutes = async () => {
           ? `${nameOf(course.instructor)} · Meyor Dari`
           : AUTHOR,
         keywords: `${course.title}, ${course.level || ''} tech course, TweackTech`,
+        graph: courseGraph(course, SITE_URL),
+      },
+    });
+
+    // Public syllabus: outcomes, module map, assessment rules and the
+    // certificate contract. Indexable because it is the page a prospective
+    // learner and an employer both need before committing.
+    routes.push({
+      path: `/courses/${course.id}/syllabus`,
+      seo: {
+        title: `${course.title} syllabus — outcomes, modules and assessment`,
+        description: `Download the ${course.title} syllabus: learning outcomes, module breakdown, ten-question quizzes, 80% pass mark, retakes and certificate requirements.`,
+        image: course.thumbnail,
+        url: `/courses/${course.id}/syllabus`,
+        type: 'article',
+        author: course.instructor
+          ? `${nameOf(course.instructor)} · Meyor Dari`
+          : AUTHOR,
+        keywords: `${course.title} syllabus, ${course.title} curriculum, ${course.level || ''} course outcomes, TweackTech`,
+        graph: [
+          breadcrumbGraph(
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Courses', path: '/courses' },
+              { name: course.title, path: `/courses/${course.id}` },
+              { name: 'Syllabus', path: `/courses/${course.id}/syllabus` },
+            ],
+            SITE_URL,
+          ),
+        ],
       },
     });
   });
@@ -359,8 +390,18 @@ const buildRoutes = async () => {
         url: `/blog/${post.slug}`,
         type: 'article',
         author: post.author ? `${nameOf(post.author)} · Meyor Dari` : AUTHOR,
-        publishedTime: post.createdAt,
+        publishedTime: post.publishedAt || post.createdAt,
         keywords: `${post.title}, TweackTech blog, tech articles, Meyor Dari`,
+        graph: [
+          breadcrumbGraph(
+            [
+              { name: 'Home', path: '/' },
+              { name: 'Blog', path: '/blog' },
+              { name: post.title, path: `/blog/${post.slug}` },
+            ],
+            SITE_URL,
+          ),
+        ],
       },
     });
   });
@@ -441,9 +482,58 @@ const buildRoutes = async () => {
     ['/privacy', 'Privacy Policy - TweackTech', 'How TweackTech collects, uses and protects your information.'],
     ['/terms', 'Terms of Service - TweackTech', 'The rules for using the TweackTech learning platform and talent hub.'],
     ['/cookies', 'Cookie Policy - TweackTech', 'What TweackTech stores in your browser and why.'],
-  ].forEach(([path, title, description]) =>
-    routes.push({ path, seo: { title, description, url: path } }),
-  );
+    ['/recognition', 'Recognition & Verifiable Credentials', 'What a TweackTech certificate proves, how employers verify it, and the Open Badges 3.0 credential behind it.'],
+    ['/editorial-policy', 'Editorial Policy', 'How TweackTech writes, reviews, updates and corrects its courses and blog articles.'],
+    ['/accessibility', 'Accessibility Statement', 'Our WCAG 2.2 AA target, the accessibility measures in place, known limitations and how to report a barrier.'],
+    ['/security', 'Security & Responsible Disclosure', 'How to report a security vulnerability, what is in scope and the safe-harbour terms for good-faith research.'],
+    ['/changelog', 'TweackTech Changelog', 'A dated record of what TweackTech shipped: credentials, courses, assessments and platform fixes.'],
+  ].forEach(([path, title, description]) => {
+    const graph = [
+      breadcrumbGraph(
+        [
+          { name: 'Home', path: '/' },
+          { name: title.replace(' - TweackTech', ''), path },
+        ],
+        SITE_URL,
+      ),
+    ];
+    if (path === '/recognition') {
+      graph.push(
+        faqGraph(
+          [
+            {
+              question: 'Is a TweackTech certificate an accredited qualification?',
+              answer:
+                'No. TweackTech is an independent learning platform. Certificates are completion credentials, not a university degree or a government-accredited qualification.',
+            },
+            {
+              question: 'How can an employer check a TweackTech certificate?',
+              answer:
+                'Enter the certificate ID on the verification page. It returns the learner, course, issue date, quiz average and credential status. The signed Open Badges 3.0 credential can also be verified against the public key.',
+            },
+            {
+              question: 'What is required to earn a certificate?',
+              answer:
+                'Complete every published lesson and pass every module quiz with at least 80% (8 out of 10). Quizzes can be retaken without limit.',
+            },
+            {
+              question: 'Are the assessments proctored?',
+              answer:
+                'No. Module quizzes are open-book and self-paced, and the credential states this clearly.',
+            },
+            {
+              question: 'Does TweackTech guarantee a job after certification?',
+              answer:
+                'No. The Talent Hub lets learners publish a profile that employers can discover, but TweackTech does not sell job guarantees or publish placement rates it cannot evidence.',
+            },
+          ],
+          path,
+          SITE_URL,
+        ),
+      );
+    }
+    routes.push({ path, seo: { title, description, url: path, graph } });
+  });
 
   // IDE hub and one crawlable, language-specific page per runner. Each page
   // gets SoftwareApplication + FAQ structured data, not just generic metadata.
@@ -517,6 +607,7 @@ const writeSitemap = (routes) => {
   const staticPaths = [
     '/', '/courses', '/mentors', '/talent', '/jobs', '/blog', '/about',
     '/contact', '/support', '/testimonials', '/faq', '/privacy', '/terms', '/cookies',
+    '/recognition', '/editorial-policy', '/accessibility', '/security', '/changelog',
   ];
   // Only submit pages a stranger can learn from. Marketplace listings,
   // profiles and lessons stay out; the IDE now has real per-language guides.
@@ -524,11 +615,12 @@ const writeSitemap = (routes) => {
     /^\/$/,
     /^\/courses\/?$/,
     /^\/courses\/[^/]+\/?$/,
+    /^\/courses\/[^/]+\/syllabus\/?$/,
     /^\/blog\/?$/,
     /^\/blog\/[^/]+\/?$/,
     /^\/ide\/?$/,
     /^\/ide\/[^/]+\/?$/,
-    /^\/(about|contact|support|faq|privacy|terms|cookies)\/?$/,
+    /^\/(about|contact|support|faq|privacy|terms|cookies|recognition|editorial-policy|accessibility|security|changelog)\/?$/,
   ];
   const paths = [...new Set([...staticPaths, ...routes.map((route) => route.path)])].filter(
     (routePath) => indexable.some((pattern) => pattern.test(routePath)),
@@ -761,6 +853,102 @@ const staticContent = (path, data) => {
             'Pass the module quiz with 8 out of 10 to unlock the next module.',
             'Complete the course to unlock a verifiable certificate.',
           ]),
+        ],
+      ],
+    );
+  }
+
+  if (path.startsWith('/courses/') && path.endsWith('/syllabus')) {
+    const courseId = path.slice('/courses/'.length, -'/syllabus'.length);
+    const course = courses.find((item) => item.id === courseId);
+    if (!course) {
+      return article('Course syllabus', 'The syllabus for this course is not available.', []);
+    }
+    const modules = courseDetails[course.id]?.modules || [];
+    const lessonCount =
+      modules.reduce((sum, module) => sum + arr(module.lessons).length, 0) ||
+      course.totalLessons ||
+      0;
+
+    return article(
+      `${course.title} syllabus`,
+      `Learning outcomes, module breakdown, assessment rules and certificate requirements for ${course.title}.`,
+      [
+        [
+          'Course at a glance',
+          list([
+            `Level: ${course.level || 'All levels'}`,
+            `Duration: ${course.duration || 'Self paced'}`,
+            `Modules: ${modules.length || 'Structured modules'}`,
+            `Lessons: ${lessonCount}`,
+            `Format: ${course.type === 'FREE' ? 'Free course' : 'Paid course'}`,
+            'Assessment: one ten-question quiz per module, 80% pass mark, unlimited retakes',
+          ]),
+        ],
+        [
+          'Learning outcomes',
+          arr(course.outcomes).length
+            ? list(arr(course.outcomes))
+            : paragraph(
+                'By the end of this course you will be able to apply the concepts covered in the modules below to practical, work-like tasks.',
+              ),
+        ],
+        [
+          'Who the course is for',
+          paragraph(
+            plain(course.targetAudience) ||
+              'Learners who want a structured, practical route through the subject, with written guides and exercises they can work through at their own pace.',
+          ),
+        ],
+        [
+          'Entry requirements',
+          arr(course.requirements).length
+            ? list(arr(course.requirements))
+            : paragraph(
+                'A computer and an internet connection. No prior experience is required for beginner courses.',
+              ),
+        ],
+        [
+          'Curriculum',
+          modules.length
+            ? modules
+                .map(
+                  (module, index) =>
+                    card(
+                      `Module ${index + 1}. ${module.title}`,
+                      `${plain(module.description || '')} Lessons: ${arr(module.lessons)
+                        .map((lesson) => lesson.title)
+                        .join(' · ')}`,
+                      `${arr(module.lessons).length} lessons · quiz`,
+                    ),
+                )
+                .join('')
+            : paragraph('Structured modules with written guides, worked examples and quizzes.'),
+        ],
+        [
+          'Assessment and certification',
+          list([
+            'Each module ends in a ten-question quiz. You need eight correct answers (80%) to unlock the next module.',
+            'You can retake a quiz as often as you need. Every answer includes a short explanation.',
+            'A course is complete when every lesson is opened and every module quiz is passed.',
+            'Paid courses issue a verifiable certificate once the course is complete and payment is settled.',
+            'Every certificate has a public verification page and a signed Open Badges 3.0 credential.',
+          ]),
+        ],
+        [
+          'Study expectations and integrity',
+          list([
+            'The course is self-paced. Your study window starts when you enrol and is based on the published duration.',
+            'Expect roughly one hour of study per lesson, plus practice and quizzes.',
+            'Quizzes are open-book by design. Sharing quiz keys or submitting work that is not yours is not permitted.',
+            'Certificate details are permanent. Contact support with the certificate ID if something is wrong.',
+          ]),
+        ],
+        [
+          'Verify this qualification',
+          paragraph(
+            'Employers can verify any certificate at /verify/ using the certificate ID, or scan the QR code printed on the certificate. The machine-readable credential is available from the verification page and can be checked against the public key at /api/certificates/keys.',
+          ),
         ],
       ],
     );
@@ -1238,6 +1426,186 @@ const staticContent = (path, data) => {
         [
           'Managing cookies',
           paragraph('You can clear or block cookies in your browser settings, although some features may stop working.'),
+        ],
+      ],
+    ],
+    '/recognition': [
+      'Recognition and credentials',
+      'What a TweackTech certificate proves, how employers verify it, and the open standards behind every credential.',
+      [
+        [
+          'A credential a stranger can check',
+          paragraph(
+            'Every TweackTech certificate has a permanent ID and a public verification page. The page shows the learner name, course, issue date, quiz average and credential status. It is not a screenshot and it cannot be edited into validity.',
+          ),
+        ],
+        [
+          'Open Badges 3.0 and W3C Verifiable Credentials',
+          paragraph(
+            'Each certificate is also published as a machine-readable Open Badges 3.0 credential using the W3C Verifiable Credentials model. The credential is signed with Ed25519 and can be verified against the public key at /api/certificates/keys, without contacting TweackTech.',
+          ),
+        ],
+        [
+          'Assessment standards',
+          paragraph(
+            'Every module ends in a ten-question quiz. Learners need eight correct answers to unlock the next module and may retake a quiz as often as they need. The credential states that quizzes are open-book and not proctored.',
+          ),
+        ],
+        [
+          'What the certificate does not claim',
+          paragraph(
+            'TweackTech is an independent learning platform, not a university. Certificates are completion credentials, not government-accredited qualifications, and we do not guarantee employment.',
+          ),
+        ],
+        [
+          'Verify a certificate',
+          paragraph(
+            'Open /verify/ and enter the certificate ID printed on the certificate, or scan the QR code on the certificate. Employers can also download the credential JSON and check its signature.',
+          ),
+        ],
+      ],
+    ],
+    '/editorial-policy': [
+      'Editorial policy',
+      'How TweackTech writes, reviews, updates and corrects its courses and blog articles.',
+      [
+        [
+          'Who is responsible',
+          paragraph(
+            'TweackTech is edited by Meyor Dari, Full-Stack Engineer and Curriculum Lead. Courses and articles are produced by the curriculum team and reviewed before publication. Every page carries a named author or reviewer and an updated date.',
+          ),
+        ],
+        [
+          'How courses are written',
+          paragraph(
+            'Each course starts with a written specification covering audience, prerequisites, outcomes, module order and a ten-question quiz per module. Every lesson includes an objective, a written guide, a worked example, common mistakes and a practice task before it is published.',
+          ),
+        ],
+        [
+          'Use of AI tools',
+          paragraph(
+            'AI assistants help with drafting and copy-editing. They do not publish unreviewed content. A human editor is responsible for technical accuracy, and we do not use AI to fabricate quotes, case studies, testimonials or credentials.',
+          ),
+        ],
+        [
+          'Corrections',
+          paragraph(
+            'Technical errors are corrected as soon as they are confirmed and the update date changes. Correction requests are acknowledged within three working days, with a published correction within seven where one is needed.',
+          ),
+        ],
+        [
+          'Advertising independence',
+          paragraph(
+            'Advertising is supplied by Google AdSense and separated from editorial content. Advertisers cannot buy a place in a course, lesson, ranking or recommendation, and sponsored content is labelled.',
+          ),
+        ],
+      ],
+    ],
+    '/accessibility': [
+      'Accessibility statement',
+      'TweackTech targets WCAG 2.2 Level AA. Here is what is in place, what is not, and how to report a barrier.',
+      [
+        [
+          'Our target',
+          paragraph(
+            'We design and test against WCAG 2.2 Level AA. This is a target, not a claim of full conformance. Accessibility is checked on every frontend release and this statement is updated when the platform changes.',
+          ),
+        ],
+        [
+          'What is in place',
+          paragraph(
+            'Keyboard navigation, visible focus, semantic landmarks, labelled form fields, alt text for content images, contrast-checked colours, reduced-motion support and responsive layouts that reflow at 200% zoom.',
+          ),
+        ],
+        [
+          'Known limitations',
+          paragraph(
+            'The third-party code editor used for some IDE languages may not expose every shortcut to assistive technology. Some older video lessons do not yet have caption tracks. User-generated profiles and job posts are moderated but not structurally guaranteed.',
+          ),
+        ],
+        [
+          'How we test',
+          paragraph(
+            'Each release is checked with automated tooling, keyboard-only navigation, browser zoom and a screen-reader spot check of the main learner journeys. We have not yet commissioned a formal third-party WCAG audit; when we do, the report will be linked here.',
+          ),
+        ],
+        [
+          'Report a barrier',
+          paragraph(
+            'Email tweackchech@gmail.com with the page, what you were trying to do and the assistive technology you use. We aim to acknowledge reports within two working days and to fix or provide a workaround within ten working days for content we control.',
+          ),
+        ],
+      ],
+    ],
+    '/security': [
+      'Security and responsible disclosure',
+      'How to report a security vulnerability in TweackTech, what is in scope, and the safe-harbour terms for good-faith research.',
+      [
+        [
+          'Report a vulnerability',
+          paragraph(
+            'Email tweackchech@gmail.com with the subject SECURITY. Include the affected URL, a description of the issue and impact, reproduction steps, whether personal data was exposed, and how you want to be credited. A machine-readable contact is published at /.well-known/security.txt.',
+          ),
+        ],
+        [
+          'What to expect',
+          paragraph(
+            'We acknowledge reports within two working days, triage within five, and provide a fix or mitigation plan within thirty days. Critical issues are prioritised immediately. We credit reporters who want credit.',
+          ),
+        ],
+        [
+          'Safe harbour',
+          paragraph(
+            'We will not pursue legal action for good-faith research that stays within accounts you own, avoids personal data, does not degrade the service, avoids social engineering and gives us reasonable time to fix the issue before publication.',
+          ),
+        ],
+        [
+          'Scope',
+          paragraph(
+            'In scope: the web app, API, authentication, enrolment, payment verification, certificate verification and authorization boundaries. Out of scope: missing headers without demonstrated impact, scanner output without a proof of concept, and third-party services such as Google, Paystack, Cloudinary and Judge0.',
+          ),
+        ],
+        [
+          'How we protect learner data',
+          paragraph(
+            'Passwords are bcrypt hashes. Access tokens are short-lived and refresh tokens rotate. Paid lesson content is never placed in public HTML or the sitemap, and lesson access is checked on the server. Card data is handled by Paystack; TweackTech stores payment references and status, not card numbers.',
+          ),
+        ],
+      ],
+    ],
+    '/changelog': [
+      'TweackTech changelog',
+      'A dated record of what TweackTech shipped: credentials, courses, assessments, accessibility and platform fixes.',
+      [
+        [
+          '2 December 2026 — verifiable credentials',
+          paragraph(
+            'Certificates now include a signed Open Badges 3.0 credential, a public JWKS endpoint, assessed skills and quiz averages on the verification page. Every course has a printable syllabus, and the recognition, editorial, accessibility, security and changelog pages were published.',
+          ),
+        ],
+        [
+          '29 November 2026 — study windows',
+          paragraph(
+            'Enrolments carry a study start and deadline derived from course duration. Reminder messages are sent three days and one day before a deadline, expired enrolments lock unfinished lessons, and administrators can extend a deadline by seven days.',
+          ),
+        ],
+        [
+          '27 November 2026 — assessments',
+          paragraph(
+            'Every module ends in a ten-question quiz with an 80% pass mark and unlimited retakes. Every lesson has a complete written guide. The first lesson of every course is free to read, and study mode blocks refresh.',
+          ),
+        ],
+        [
+          '24 November 2026 — notifications and dashboard',
+          paragraph(
+            'A notification inbox with per-item delete and clear-all was added. Dashboard cards became tappable on small screens, the job card is gated on completion, currency follows the visitor country and the public navigation was reduced to five sections.',
+          ),
+        ],
+        [
+          '22 November 2026 — crawlable pages',
+          paragraph(
+            'Public pages are prerendered with real HTML, unique titles and structured data. The IDE hub and 18 language pages have their own guides, the sitemap was rebuilt for public learning pages, and source maps were excluded from production builds.',
+          ),
         ],
       ],
     ],

@@ -9,6 +9,7 @@ import {
   Clock,
   Copy,
   CreditCard,
+  FileText,
   GraduationCap,
   Landmark,
   Layers,
@@ -29,6 +30,8 @@ import { useSeo } from '../Component/useSeo';
 import { useCurrency } from '../CurrencyContext';
 import { getErrorMessage } from '../lib/apiError';
 import { effectivePrice, isDiscountActive } from '../lib/coursePrice';
+import { SITE } from '../lib/seo';
+import schema from '../lib/schema';
 
 const unwrap = (res) => (res?.data && res.data.data !== undefined ? res.data.data : res?.data);
 
@@ -110,6 +113,7 @@ const CourseDetail = () => {
       : 'Meyor Dari',
     section: course?.category?.name || 'Tech courses',
     keywords: `${course?.title || ''}, ${course?.level || ''} tech course, TweackTech, Meyor Dari, learn ${course?.title || 'technology'}`,
+    graph: course ? schema.courseGraph(course, SITE.origin) : [],
   });
 
   const load = useCallback(async () => {
@@ -393,12 +397,18 @@ const CourseDetail = () => {
           items={[{ label: 'Courses', to: '/courses' }, { label: course.title }]}
         />
 
-        <div className="mt-4 flex flex-wrap items-center gap-3">
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2">
           <Link
             to={`/assignments?courseId=${courseId}`}
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-600 hover:text-red-700 dark:text-red-400"
           >
             View assignments for this course →
+          </Link>
+          <Link
+            to={`/courses/${courseId}/syllabus`}
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 hover:text-red-600 dark:text-slate-300 dark:hover:text-red-400"
+          >
+            <FileText className="h-4 w-4" /> Syllabus, outcomes and assessment
           </Link>
         </div>
 

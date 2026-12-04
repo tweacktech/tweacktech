@@ -332,6 +332,75 @@ export class CoursesService {
     return applyCoursePricing(course);
   }
 
+  /**
+   * Aggregate learner outcomes for a course. Only aggregate numbers are
+   * exposed, never identities, and a course reports nothing until at least
+   * five learners have enrolled so a tiny sample cannot mislead.
+   */
+  async outcomes(id: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id },
+      select: { id: true },
+    });
+    if (!course) throw new NotFoundException('Course not found');
+
+    const [learners, completed, certificates, submissions] =
+      await this.prisma.$transaction([
+        this.prisma.enrollment.count({ where: { courseId: id } }),
+        this.prisma.enrollment.count({
+          where: { courseId: id, status: 'COMPLETED' },
+        }),
+        this.prisma.certificate.count({ where: { courseId: id } }),
+        this.prisma.assignmentSubmission.findMany({
+          where: {
+            assignment: { courseId: id, type: 'QUIZ' },
+            score: { not: null },
+          },
+          select: {
+            userId: true,
+            assignmentId: true,
+            score: true,
+            assignment: { select: { maxScore: true } },
+          },
+        }),
+      ]);
+
+    // Keep each learner's best attempt per quiz so retakes do not inflate or
+    // deflate the pass rate.
+    const best = new Map<string, number>();
+    for (const submission of submissions) {
+      const max = Number(submission.assignment?.maxScore) || 100;
+      const raw = Number(submission.score);
+      if (!Number.isFinite(raw) || max <= 0) continue;
+      const percentage = Math.max(0, Math.min(100, (raw / max) * 100));
+      const key = `${submission.userId}:${submission.assignmentId}`;
+      if (!best.has(key) || percentage > (best.get(key) as number)) {
+        best.set(key, percentage);
+      }
+    }
+    const scores = [...best.values()];
+    const averageQuizScore = scores.length
+      ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length)
+      : null;
+    const passRate = scores.length
+      ? Math.round(
+          (scores.filter((score) => score >= 80).length / scores.length) * 100,
+        )
+      : null;
+
+    return {
+      published: learners >= 5,
+      learners,
+      completed,
+      certificates,
+      completionRate: learners ? Math.round((completed / learners) * 100) : 0,
+      quizAttempts: scores.length,
+      averageQuizScore,
+      passRate,
+      updatedAt: new Date().toISOString(),
+    };
+  }
+
   async getAdminById(id: string, user?: { sub: string; role: Role }) {
     const course = await this.prisma.course.findUnique({
       where: { id },

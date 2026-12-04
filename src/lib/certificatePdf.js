@@ -145,11 +145,23 @@ export const downloadCertificatePdf = async ({
 
   // Verification
   if (verifyUrl) {
+    try {
+      const { toDataURL } = await import('qrcode');
+      const qr = await toDataURL(verifyUrl, {
+        margin: 0,
+        width: 256,
+        color: { dark: '#0f172a', light: '#fffdf7' },
+      });
+      doc.addImage(qr, 'PNG', width - 44, 174, 24, 24);
+      doc.setTextColor(148, 163, 184);
+      doc.setFontSize(6.5);
+      doc.text('Scan to verify', width - 32, 201, { align: 'center' });
+    } catch {
+      /* If QR generation fails the URL below is still printed. */
+    }
     doc.setTextColor(148, 163, 184);
     doc.setFontSize(7);
-    doc.text(`Verify this certificate at ${verifyUrl}`, width / 2, 188, {
-      align: 'center',
-    });
+    doc.text(`Verify this certificate at ${verifyUrl}`, 28, 188);
   }
 
   doc.save(`TweackTech-Certificate-${certificateCode || 'download'}.pdf`);

@@ -432,6 +432,7 @@ const Dashboard = () => {
                       ? [{ to: '/jobs', label: 'Job board', icon: Briefcase }]
                       : []),
                     { to: '/talent', label: 'Talent hub', icon: Users },
+                    { to: '/recognition', label: 'Credentials', icon: ShieldCheck },
                   ].map(({ to, label, icon: Icon }) => (
                     <Link
                       key={to}

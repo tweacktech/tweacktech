@@ -126,6 +126,13 @@ export class CoursesController {
   }
 
   @Public()
+  @Get(':id/outcomes')
+  @Header('Cache-Control', 'public, max-age=300, stale-while-revalidate=900')
+  async outcomes(@Param('id', ParseUUIDPipe) id: string) {
+    return this.coursesService.outcomes(id);
+  }
+
+  @Public()
   @Get(':id')
   @Header('Cache-Control', 'public, max-age=20, stale-while-revalidate=60')
   async findById(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: any) {

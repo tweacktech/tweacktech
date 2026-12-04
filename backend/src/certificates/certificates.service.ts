@@ -4,7 +4,13 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { randomBytes } from 'crypto';
+import {
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  randomBytes,
+  sign,
+} from 'crypto';
 import { CourseType, PaymentStatus, Role } from '@prisma/client';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../common/services/prisma.service';
@@ -153,18 +159,305 @@ export class CertificatesService {
     return certificate;
   }
 
+  /**
+   * Public verification payload. Beyond "this code exists", it returns the
+   * evidence an employer actually needs: what was assessed, the learner's
+   * quiz average and the machine-readable credential URL.
+   */
   async verify(code: string) {
     const certificate = await this.prisma.certificate.findUnique({
       where: { certificateCode: code },
       include: {
-        course: { select: { id: true, title: true, slug: true } },
+        course: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            level: true,
+            duration: true,
+            totalLessons: true,
+            outcomes: true,
+            modules: {
+              where: { isPublished: true },
+              select: { id: true, title: true },
+              orderBy: { order: 'asc' },
+            },
+          },
+        },
         user: { select: { id: true, firstName: true, lastName: true } },
+        enrollment: { select: { progress: true, completedAt: true, enrolledAt: true } },
       },
     });
 
     if (!certificate) throw new NotFoundException('Certificate not found');
 
-    return { valid: true, certificate };
+    const bestByQuiz = new Map<string, number>();
+    const submissions = await this.prisma.assignmentSubmission.findMany({
+      where: {
+        userId: certificate.userId,
+        assignment: { courseId: certificate.courseId, type: 'QUIZ' },
+        score: { not: null },
+      },
+      select: {
+        assignmentId: true,
+        score: true,
+        assignment: { select: { maxScore: true } },
+      },
+    });
+    for (const submission of submissions) {
+      const max = Number(submission.assignment?.maxScore) || 100;
+      const percentage = Math.max(
+        0,
+        Math.min(100, (Number(submission.score) / max) * 100),
+      );
+      const previous = bestByQuiz.get(submission.assignmentId) || 0;
+      if (percentage > previous) bestByQuiz.set(submission.assignmentId, percentage);
+    }
+    const quizScores = [...bestByQuiz.values()];
+    const quizAverage = quizScores.length
+      ? Math.round(quizScores.reduce((sum, score) => sum + score, 0) / quizScores.length)
+      : null;
+    const quizzesPassed = quizScores.length
+      ? quizScores.filter((score) => score >= 80).length
+      : null;
+
+    return {
+      valid: true,
+      verifiedAt: new Date().toISOString(),
+      certificate: {
+        ...certificate,
+        quizAverage,
+        quizzesPassed,
+        quizzesAssessed: certificate.course.modules.length,
+        credentialUrl: `/api/certificates/verify/${certificate.certificateCode}/credential`,
+      },
+    };
+  }
+
+  /* -----------------------------------------------------------------------
+   * Verifiable credentials (Open Badges 3.0 / W3C VC, JWT-VC profile).
+   * The signing key is derived from a server secret, so there is no key file
+   * to lose and every instance signs with the same identity. Employers can
+   * fetch the public key from /api/certificates/keys and verify offline.
+   * --------------------------------------------------------------------- */
+
+  private signingKey() {
+    const secret =
+      this.config.get<string>('CREDENTIAL_SIGNING_SECRET') ||
+      this.config.get<string>('JWT_SECRET') ||
+      'tweacktech-credential-development-key';
+    const seed = createHash('sha256')
+      .update(`tweacktech-open-badge:${secret}`)
+      .digest();
+    const prefix = Buffer.from('302e020100300506032b657004220420', 'hex');
+    return createPrivateKey({
+      key: Buffer.concat([prefix, seed]),
+      format: 'der',
+      type: 'pkcs8',
+    });
+  }
+
+  private keyId(origin: string) {
+    return `${origin}/api/certificates/keys#credential-1`;
+  }
+
+  private apiOrigin() {
+    return (
+      this.config.get<string>('API_URL') || 'https://tweacktech-api.vercel.app'
+    ).replace(/\/$/, '');
+  }
+
+  publicKeys() {
+    const origin = this.apiOrigin();
+    const raw = createPublicKey(this.signingKey())
+      .export({ format: 'der', type: 'spki' })
+      .subarray(-32);
+    const x = Buffer.from(raw).toString('base64url');
+    return {
+      keys: [
+        {
+          kty: 'OKP',
+          crv: 'Ed25519',
+          alg: 'EdDSA',
+          use: 'sig',
+          kid: this.keyId(origin),
+          x,
+        },
+      ],
+    };
+  }
+
+  async credential(code: string) {
+    const certificate = await this.prisma.certificate.findUnique({
+      where: { certificateCode: code },
+      include: {
+        course: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            level: true,
+            duration: true,
+            outcomes: true,
+            thumbnail: true,
+          },
+        },
+        user: { select: { id: true, firstName: true, lastName: true } },
+      },
+    });
+    if (!certificate) throw new NotFoundException('Certificate not found');
+
+    const origin =
+      this.config.get<string>('FRONTEND_URL') || 'https://tweacktech.vercel.app';
+    const base = origin.replace(/\/$/, '');
+    const apiBase = this.apiOrigin();
+    const codeUrl = `${base}/verify/${certificate.certificateCode}`;
+    const courseUrl = `${base}/courses/${certificate.course.id}`;
+    const subjectId = `urn:tweacktech:learner:${createHash('sha256')
+      .update(certificate.userId)
+      .digest('hex')
+      .slice(0, 32)}`;
+    const recipient = [certificate.user.firstName, certificate.user.lastName]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+    const skills = this.parseSkills(certificate.course.outcomes);
+    const now = new Date();
+
+    const vc = {
+      '@context': [
+        'https://www.w3.org/2018/credentials/v1',
+        'https://purl.imsglobal.org/spec/ob/v3p0/context-3.0.3.json',
+        'https://w3id.org/security/suites/ed25519-2020/v1',
+      ],
+      id: `${apiBase}/api/certificates/verify/${certificate.certificateCode}/credential`,
+      type: ['VerifiableCredential', 'OpenBadgeCredential'],
+      issuer: {
+        id: `${base}/#organization`,
+        type: 'Organization',
+        name: 'TweackTech',
+        url: base,
+      },
+      issuanceDate: certificate.issuedAt.toISOString(),
+      name: `${certificate.course.title} certificate`,
+      description: `Certificate awarded to ${recipient || 'a TweackTech learner'} for completing ${certificate.course.title} and passing every module assessment.`,
+      credentialSubject: {
+        id: subjectId,
+        type: 'AchievementSubject',
+        name: recipient || undefined,
+        achievement: {
+          id: `${courseUrl}#achievement`,
+          type: ['Achievement'],
+          name: certificate.course.title,
+          description: `Completion of ${certificate.course.title} (${certificate.course.level || 'all levels'}, ${certificate.course.duration || 'self paced'}).`,
+          criteria: {
+            type: 'Criteria',
+            narrative:
+              'Completed every published lesson and passed every module quiz with at least 80% (8/10), with unlimited retakes. Identity was not proctored; this is a completion credential, not a proctored exam result.',
+          },
+          ...(skills.length
+            ? { alignment: skills.map((name) => ({ type: 'Alignment', targetName: name })) }
+            : {}),
+        },
+        ...(certificate.score != null
+          ? {
+              result: [
+                {
+                  type: 'Result',
+                  resultDescription: 'Final course score',
+                  value: Math.round(certificate.score),
+                },
+              ],
+            }
+          : {}),
+      },
+      // No revocation list is published yet, so the credential does not claim
+      // one. The verification page is the live registry check.
+      evidence: [{ id: courseUrl, type: ['Course'], name: certificate.course.title }],
+      ...(certificate.course.thumbnail
+        ? { image: certificate.course.thumbnail }
+        : {}),
+    };
+
+    const header = { alg: 'EdDSA', typ: 'JWT', kid: this.keyId(apiBase) };
+    const payload = {
+      iss: `${base}/#organization`,
+      sub: subjectId,
+      jti: vc.id,
+      nbf: Math.floor(now.getTime() / 1000),
+      iat: Math.floor(new Date(certificate.issuedAt).getTime() / 1000),
+      vc,
+    };
+    const encode = (value: object) =>
+      Buffer.from(JSON.stringify(value)).toString('base64url');
+    const signingInput = `${encode(header)}.${encode(payload)}`;
+    const signature = sign(null, Buffer.from(signingInput), this.signingKey());
+    const jwt = `${signingInput}.${Buffer.from(signature).toString('base64url')}`;
+
+    return {
+      '@context': 'https://www.w3.org/2018/credentials/v1',
+      type: ['VerifiableCredential', 'OpenBadgeCredential'],
+      credential: vc,
+      proof: {
+        type: 'JsonWebSignature2020',
+        created: now.toISOString(),
+        proofPurpose: 'assertionMethod',
+        verificationMethod: this.keyId(apiBase),
+        jws: jwt,
+      },
+      verification: {
+        jwks: `${apiBase}/api/certificates/keys`,
+        human: codeUrl,
+      },
+    };
+  }
+
+  private parseSkills(outcomes: unknown): string[] {
+    if (Array.isArray(outcomes)) return outcomes.filter(Boolean).map(String);
+    if (typeof outcomes !== 'string' || !outcomes.trim()) return [];
+    try {
+      const parsed = JSON.parse(outcomes);
+      if (Array.isArray(parsed)) return parsed.filter(Boolean).map(String);
+    } catch {
+      /* fall through to line splitting */
+    }
+    return outcomes
+      .split(/\r?\n|,/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+
+  /** Public aggregate numbers for the recognition page. Never identities. */
+  async stats() {
+    const [certificates, learners, courses, lessons, quizzes] =
+      await this.prisma.$transaction([
+        this.prisma.certificate.count(),
+        this.prisma.enrollment.findMany({
+          distinct: ['userId'],
+          select: { userId: true },
+        }),
+        this.prisma.course.count({ where: { isPublished: true } }),
+        this.prisma.lesson.count({ where: { isPublished: true } }),
+        this.prisma.assignment.findMany({
+          where: { type: 'QUIZ', moduleId: { not: null } },
+          select: { maxScore: true },
+        }),
+      ]);
+
+    const questions = quizzes.reduce(
+      (sum, quiz) => sum + (Number(quiz.maxScore) || 10),
+      0,
+    );
+
+    return {
+      certificates,
+      learners: learners.length,
+      courses,
+      lessons,
+      quizzes: quizzes.length,
+      questions,
+      updatedAt: new Date().toISOString(),
+    };
   }
 
   async findAll(params: {

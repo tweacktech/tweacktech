@@ -1,4 +1,5 @@
 import React from 'react';
+import { QRCodeSVG } from 'qrcode.react';
 
 const formatIssued = (value) =>
   value
@@ -73,9 +74,15 @@ const CertificateArtwork = ({
         </div>
 
         {verifyUrl && (
-          <p className="mt-6 text-[9px] uppercase tracking-[0.12em] text-slate-400">
-            Verify this certificate at <span className="normal-case text-red-800">{verifyUrl}</span>
-          </p>
+          <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+            <div className="rounded-md bg-white p-1.5 shadow-sm ring-1 ring-slate-200">
+              <QRCodeSVG value={verifyUrl} size={64} level="M" />
+            </div>
+            <p className="max-w-md text-[9px] uppercase tracking-[0.12em] text-slate-400">
+              Scan to verify, or visit{' '}
+              <span className="normal-case text-red-800">{verifyUrl}</span>
+            </p>
+          </div>
         )}
       </div>
     </div>

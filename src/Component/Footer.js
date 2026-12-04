@@ -8,6 +8,7 @@ const columns = [
     title: 'Learn',
     links: [
       { to: '/courses', label: 'Course catalog' },
+      { to: '/recognition', label: 'Credentials & recognition' },
       { to: '/ide', label: 'Free online IDE' },
       { to: '/dashboard', label: 'My dashboard' },
       { to: '/assignments', label: 'Assignments' },
@@ -33,6 +34,15 @@ const columns = [
     ],
   },
   {
+    title: 'Trust',
+    links: [
+      { to: '/changelog', label: 'Changelog' },
+      { to: '/editorial-policy', label: 'Editorial policy' },
+      { to: '/accessibility', label: 'Accessibility' },
+      { to: '/security', label: 'Security & disclosure' },
+    ],
+  },
+  {
     title: 'Legal',
     links: [
       { to: '/privacy', label: 'Privacy policy' },
@@ -49,7 +59,7 @@ const Footer = () => {
   return (
     <footer className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
       <div className="container-page py-12">
-        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-6">
+        <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-7">
           <div className="lg:col-span-2">
             <Link to="/" className="flex items-center gap-2.5">
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-red-500 to-red-700 text-white">

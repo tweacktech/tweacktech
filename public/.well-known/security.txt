@@ -1,0 +1,7 @@
+Contact: mailto:tweackchech@gmail.com
+Contact: https://tweacktech.vercel.app/contact
+Expires: 2027-12-31T23:59:00.000Z
+Preferred-Languages: en
+Canonical: https://tweacktech.vercel.app/.well-known/security.txt
+Policy: https://tweacktech.vercel.app/security
+Acknowledgments: https://tweacktech.vercel.app/changelog
