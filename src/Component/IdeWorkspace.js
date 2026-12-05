@@ -7,6 +7,7 @@ import {
   CircleAlert,
   Cloud,
   CloudOff,
+  ExternalLink,
   FilePlus2,
   FolderGit2,
   FolderPlus,
@@ -63,6 +64,7 @@ import {
   updateCloudProject,
 } from '../lib/ideCloud';
 import FileTree from './ide/FileTree';
+import FullProjectDialog from './ide/FullProjectDialog';
 import ImportDialog from './ide/ImportDialog';
 import NodeMenu from './ide/NodeMenu';
 import ProjectMenu from './ide/ProjectMenu';
@@ -184,6 +186,7 @@ const IdeWorkspace = ({
   const [newProjectOpen, setNewProjectOpen] = useState(false);
   const [renameProjectOpen, setRenameProjectOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [fullProjectOpen, setFullProjectOpen] = useState(false);
   const [newFileOpen, setNewFileOpen] = useState(false);
   const [newFileParent, setNewFileParent] = useState(null);
   const [newFileLanguage, setNewFileLanguage] = useState('javascript');
@@ -654,6 +657,7 @@ const IdeWorkspace = ({
         importOpen,
         newFileOpen,
         newFolderOpen,
+        fullProjectOpen,
         Boolean(confirm),
         sidebarOpen,
       ];
@@ -667,6 +671,7 @@ const IdeWorkspace = ({
         else if (importOpen) setImportOpen(false);
         else if (newFileOpen) setNewFileOpen(false);
         else if (newFolderOpen) setNewFolderOpen(false);
+        else if (fullProjectOpen) setFullProjectOpen(false);
         else if (confirm) setConfirm(null);
         else if (sidebarOpen) setSidebarOpen(false);
         break;
@@ -683,6 +688,7 @@ const IdeWorkspace = ({
     importOpen,
     newFileOpen,
     newFolderOpen,
+    fullProjectOpen,
     confirm,
     sidebarOpen,
   ]);
@@ -1834,6 +1840,17 @@ const IdeWorkspace = ({
             </button>
             <button
               type="button"
+              onClick={() => setFullProjectOpen(true)}
+              title="Running Laravel, Next.js or Express needs a full workspace"
+              aria-label="Run a full project"
+              aria-haspopup="dialog"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800"
+            >
+              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Full project</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setSidebarOpen(true)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 sm:hidden"
             >
@@ -2122,6 +2139,14 @@ const IdeWorkspace = ({
         onSelect={openFile}
         onClose={() => setQuickOpen(false)}
       />
+
+      {fullProjectOpen && (
+        <FullProjectDialog
+          onClose={() => setFullProjectOpen(false)}
+          onDownloadZip={exportZip}
+          projectName={project.name}
+        />
+      )}
 
       <NewProjectDialog
         key={newProjectOpen ? 'new-project-open' : 'new-project-closed'}

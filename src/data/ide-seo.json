@@ -16,6 +16,7 @@
       "Clone a public GitHub, GitLab, Bitbucket or Codeberg repository by URL and keep editing it here.",
       "Guests can keep 12 projects in this browser. A free account holds up to 5 projects and 1 GB of storage, with a lower project count once the projects get large.",
       "Go fullscreen from the header when you want the editor to fill the screen; Esc brings the page back.",
+      "Frameworks that install packages, open a database or start a server (Laravel, Next.js, Express) need a full workspace. The Full project dialog opens the repository in GitHub Codespaces, StackBlitz or Gitpod, or downloads the files for a local setup.",
       "Press Ctrl+Enter or Cmd+Enter to run. Click a problem to jump to that line."
     ],
     "faq": [
@@ -38,6 +39,10 @@
       {
         "q": "Can I keep more than one project?",
         "a": "Yes. The workspace is organised into projects, each with its own folders, files and open tabs. Guests can keep 12 projects in this browser; a free account holds up to 5 projects and 1 GB of storage, with fewer projects once they get large."
+      },
+      {
+        "q": "Can I run a full Laravel, React or Node project?",
+        "a": "Not in the page. The editor runs JavaScript, TypeScript, Python, SQL and single-file compiled languages, plus multi-file JavaScript and Python, all without a server. A framework that needs npm or Composer, a database or a dev server needs a real machine, so the Full project dialog opens the repository in GitHub Codespaces, StackBlitz or Gitpod, or lets you download the files as a ZIP."
       },
       {
         "q": "Can I import a project I started somewhere else?",

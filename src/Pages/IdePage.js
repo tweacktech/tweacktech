@@ -4,6 +4,7 @@ import IdeWorkspace from '../Component/IdeWorkspace';
 import { useSeo } from '../Component/useSeo';
 import { SITE } from '../lib/seo';
 import { getIdePage, ideGraph, ideLanguages } from '../lib/ideCatalog';
+import { BLANK_WORKSPACES } from '../lib/ideWorkspaceLinks';
 
 /**
  * Free in-browser IDE. The editor fills the first screen. The article under it
@@ -110,9 +111,36 @@ const IdePage = () => {
               </li>
             </ul>
 
+            <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">
+              When a project needs a full toolchain
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              The editor runs code in your browser and on a free remote runner, so it suits
+              lessons, exercises and small scripts. A framework that installs packages, connects
+              to a database or starts a server — Laravel, Next.js, Express, a Go module, a Rust
+              crate — needs a real machine. Press <strong>Full project</strong> above the editor
+              to open the repository in a full workspace, or to download the files and continue on
+              your computer.
+            </p>
+            <ul className="mt-4 space-y-3">
+              {BLANK_WORKSPACES.map((workspace) => (
+                <li key={workspace.id} className="text-sm leading-relaxed">
+                  <a
+                    href={workspace.url}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="font-semibold text-red-600 hover:underline dark:text-red-400"
+                  >
+                    {workspace.label}
+                  </a>
+                  <span className="text-slate-600 dark:text-slate-300"> — {workspace.note}</span>
+                </li>
+              ))}
+            </ul>
+
             <h2 className="mt-10 text-xl font-bold text-slate-900 dark:text-white">Choose a language</h2>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-              Each language opens in this same IDE. JavaScript, TypeScript, Python and SQL run on your device. Compiled languages run when you press Run.
+              Each language opens in this same IDE. JavaScript, TypeScript, Python and SQL run on your device. Compiled languages run one file at a time when you press Run.
             </p>
             <ul className="mt-4 flex flex-wrap gap-2">
               <li>

@@ -6,6 +6,16 @@ import schema from '../lib/schema';
 
 const releases = [
   {
+    version: '2026.12.6',
+    date: '5 December 2026',
+    title: 'A route from the IDE to a full project workspace',
+    items: [
+      'A Full project button above the editor explains what runs in the page and opens a GitHub repository in GitHub Codespaces, StackBlitz or Gitpod. Paste a full URL, an SSH address or owner/repo.',
+      'The same dialog downloads the current project as a ZIP, ready to upload to a repository or open on your computer.',
+      'The guide and FAQ now say plainly which projects run here: scripts and single files, plus multi-file JavaScript and Python. Frameworks that need npm, Composer, a database or a dev server need a real workspace.',
+    ],
+  },
+  {
     version: '2026.12.5',
     date: '5 December 2026',
     title: 'Clone Git repositories, storage limits and fullscreen in the IDE',
