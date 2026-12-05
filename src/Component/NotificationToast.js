@@ -28,7 +28,12 @@ const NotificationToast = () => {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed right-3 top-20 z-[95] flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-relevant="additions"
+      className="fixed right-3 top-20 z-toast flex w-[calc(100vw-1.5rem)] max-w-sm flex-col gap-2"
+    >
       {toasts.map((toast) => (
         <div
           key={toast.id}

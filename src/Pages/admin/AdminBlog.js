@@ -187,7 +187,7 @@ const AdminBlog = () => {
                     <td>
                       <div className="flex items-center gap-3">
                         {post.featuredImage ? (
-                          <img src={post.featuredImage} alt="" className="h-10 w-14 rounded-lg object-cover" />
+                          <img loading="lazy" decoding="async" src={post.featuredImage} alt="" className="h-10 w-14 rounded-lg object-cover" />
                         ) : (
                           <span className="grid h-10 w-14 place-items-center rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400">
                             <Newspaper className="h-4 w-4" />

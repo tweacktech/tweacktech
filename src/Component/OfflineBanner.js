@@ -94,7 +94,10 @@ const OfflineBanner = () => {
   if (!offline || dismissed) return null;
 
   return (
-    <div className="fixed inset-x-0 top-0 z-[100] border-b border-amber-300/70 bg-amber-50/95 px-4 py-2 text-amber-950 shadow-lg backdrop-blur dark:border-amber-900/60 dark:bg-amber-950/90 dark:text-amber-100">
+    <div
+      style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}
+      className="sticky inset-x-0 top-0 z-banner border-b border-amber-300/70 bg-amber-50/95 px-4 pb-2 text-amber-950 shadow-lg backdrop-blur dark:border-amber-900/60 dark:bg-amber-950/90 dark:text-amber-100"
+    >
       <div className="mx-auto flex max-w-7xl items-center gap-3 text-sm">
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-amber-200/70 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
           {navigator.onLine ? <AlertTriangle className="h-4 w-4" /> : <WifiOff className="h-4 w-4" />}

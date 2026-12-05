@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect } from "react";
+import React, { Suspense, lazy, useEffect, useRef } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { ThemeProvider } from "./ThemeContext";
 import { AuthProvider, useAuth } from "./AuthContext";
@@ -157,11 +157,22 @@ const DashboardRoute = () => {
   return <Dashboard />;
 };
 
-// Navigating to the next lesson (or any page) should start at the top.
+// Navigating to the next lesson (or any page) should start at the top, move
+// keyboard focus to the new content, and let screen readers hear the change.
 const ScrollToTop = () => {
   const { pathname } = useLocation();
+  const firstRender = useRef(true);
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    const main = document.getElementById('main-content');
+    if (main) {
+      main.setAttribute('tabindex', '-1');
+      main.focus({ preventScroll: true });
+    }
   }, [pathname]);
   return null;
 };

@@ -187,7 +187,7 @@ const QuizRunner = ({ api, assignmentId, onClose, onSubmitted }) => {
                 You need {quiz.passScore ?? 8} out of {quiz.maxScore} to pass.{' '}
                 {result?.passed
                   ? 'The next module is now unlocked.'
-                  : 'Review the answers below, then retake when you are ready.'}
+                  : 'Correct answers and explanations unlock when you pass — retake when you are ready.'}
               </p>
               {quiz.submission?.feedback && (
                 <p className="mt-1 text-xs text-emerald-700/80 dark:text-emerald-300/80">
@@ -265,7 +265,7 @@ const QuizRunner = ({ api, assignmentId, onClose, onSubmitted }) => {
               </div>
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
                 <div
-                  className="h-1.5 rounded-full bg-red-600 transition-all"
+                  className="h-1.5 rounded-full bg-red-600 transition-[width]"
                   style={{ width: `${questions.length ? ((index + 1) / questions.length) * 100 : 0}%` }}
                 />
               </div>

@@ -179,7 +179,7 @@ const TalentHub = () => {
                 <Link
                   key={profile.id}
                   to={`/talent/${profile.id}`}
-                  className="group block overflow-hidden rounded-2xl border border-slate-200 bg-white transition-all hover:-translate-y-0.5 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900"
+                  className="group block overflow-hidden rounded-2xl border border-slate-200 bg-white transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900"
                 >
                   <div className="relative h-36 bg-gradient-to-br from-red-600 to-red-900">
                     <div className="absolute inset-0 flex items-center justify-center">

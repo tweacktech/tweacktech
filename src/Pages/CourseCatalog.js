@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Award, BookOpen, Filter, Layers, Search, Sparkles, Users } from 'lucide-react';
 import Navbar from '../Component/Navbar';
 import Footer from '../Component/Footer';
@@ -109,17 +109,43 @@ const CourseCard = ({ course }) => {
 const CourseCatalog = () => {
   const { api } = useAuth();
   const [courses, setCourses] = useState([]);
-  const [page, setPage] = useState(1);
   const [meta, setMeta] = useState(null);
   const [categories, setCategories] = useState([]);
   const [featuredPosts, setFeaturedPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [selectedLevel, setSelectedLevel] = useState('All');
-  const [selectedType, setSelectedType] = useState('All');
+  // Filters live in the URL so a search can be shared, bookmarked and
+  // restored by the back button.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchQuery = searchParams.get('q') || '';
+  const selectedCategory = searchParams.get('category') || 'All';
+  const selectedLevel = searchParams.get('level') || 'All';
+  const selectedType = searchParams.get('type') || 'All';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+
+  const updateFilters = useCallback(
+    (patch) => {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          Object.entries(patch).forEach(([key, value]) => {
+            const isDefault =
+              value === undefined ||
+              value === null ||
+              value === '' ||
+              value === 'All' ||
+              (key === 'page' && Number(value) === 1);
+            if (isDefault) next.delete(key);
+            else next.set(key, String(value));
+          });
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -179,10 +205,7 @@ const CourseCatalog = () => {
   );
 
   const reset = () => {
-    setSearchQuery('');
-    setSelectedCategory('All');
-    setSelectedLevel('All');
-    setSelectedType('All');
+    setSearchParams(new URLSearchParams(), { replace: true });
   };
 
   return (
@@ -208,15 +231,16 @@ const CourseCatalog = () => {
               <input
                 type="search"
                 placeholder="Search courses…"
+                aria-label="Search courses"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => updateFilters({ q: e.target.value, page: 1 })}
                 className="input-field pl-10"
               />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <select
                 value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value)}
+                onChange={(e) => updateFilters({ category: e.target.value, page: 1 })}
                 className="input-field"
                 aria-label="Filter by category"
               >
@@ -229,7 +253,7 @@ const CourseCatalog = () => {
               </select>
               <select
                 value={selectedLevel}
-                onChange={(e) => setSelectedLevel(e.target.value)}
+                onChange={(e) => updateFilters({ level: e.target.value, page: 1 })}
                 className="input-field"
                 aria-label="Filter by level"
               >
@@ -241,7 +265,7 @@ const CourseCatalog = () => {
               </select>
               <select
                 value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
+                onChange={(e) => updateFilters({ type: e.target.value, page: 1 })}
                 className="input-field"
                 aria-label="Filter by price type"
               >
@@ -298,7 +322,7 @@ const CourseCatalog = () => {
                   className="group flex gap-4 rounded-xl border border-slate-200 p-4 transition hover:border-red-300 hover:bg-red-50/60 dark:border-slate-700 dark:hover:border-red-800 dark:hover:bg-red-950/20"
                 >
                   {post.featuredImage && (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={post.featuredImage}
                       alt={post.title}
                       className="h-20 w-28 shrink-0 rounded-lg object-cover"
@@ -367,7 +391,7 @@ const CourseCatalog = () => {
             Create free account
           </Link>
         </div>
-        <Pagination meta={meta} onPage={setPage} />
+        <Pagination meta={meta} onPage={(next) => updateFilters({ page: next })} />
 
     </main>
 

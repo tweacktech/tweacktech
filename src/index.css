@@ -59,6 +59,23 @@
     @apply outline-none ring-2 ring-red-500 ring-offset-2 ring-offset-white dark:ring-offset-slate-900 rounded;
   }
 
+  /* Route changes move focus to <main>; a full-page ring is noise there. */
+  #main-content:focus,
+  #main-content:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  :where(h1, h2, h3, h4, h5, h6)[id] {
+    scroll-margin-top: 6rem;
+  }
+
   /* Smooth scrollbar */
   ::-webkit-scrollbar {
     width: 10px;
@@ -81,7 +98,7 @@
   }
 
   .card {
-    @apply bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-all duration-300;
+    @apply bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm transition-[box-shadow,border-color,transform] duration-300;
   }
 
   .card-hover {
@@ -89,7 +106,7 @@
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-all duration-200 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-semibold transition-[background-color,box-shadow,transform,color] duration-200 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed;
   }
 
   .btn-primary {
@@ -106,6 +123,15 @@
 
   .input-field {
     @apply w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 shadow-sm transition focus:border-red-500 focus:ring-2 focus:ring-red-500/20 focus:outline-none;
+  }
+
+  /* Native selects need explicit colours on Windows dark mode, where the
+     popup otherwise renders white-on-white. */
+  select.input-field {
+    @apply bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100;
+  }
+  select.input-field option {
+    @apply bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100;
   }
 
   .label {
@@ -409,6 +435,7 @@
   background: rgba(2, 6, 23, 0.62);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
+  overscroll-behavior: contain;
 }
 
 /* Keep the page behind the dialog from scrolling (supported browsers). */

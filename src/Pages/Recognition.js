@@ -35,7 +35,7 @@ const FAQ = [
   {
     question: 'What does a learner need to do to earn a certificate?',
     answer:
-      'Complete every published lesson and pass every module quiz with at least 80% (8 out of 10). Quizzes can be retaken without limit, and each answer includes an explanation. Paid courses also require the payment to be settled before the certificate is issued.',
+      'Complete every published lesson and pass every module quiz with at least 80% (8 out of 10). Quizzes can be retaken without limit; the correct answers and explanations unlock once you pass, so the key cannot be used for a free retake. Paid courses also require the payment to be settled before the certificate is issued.',
   },
   {
     question: 'Are the assessments proctored?',
@@ -220,7 +220,7 @@ const Recognition = () => {
           items={[
             ['Ten questions per module.', 'Every module ends in a ten-question quiz drawn from the module’s lessons.'],
             ['Eighty percent to pass.', 'Eight correct answers unlock the next module. Unlimited retakes are allowed.'],
-            ['Explanations, not just scores.', 'Every answer includes a short explanation so a failed attempt still teaches.'],
+            ['Explanations, not just scores.', 'Correct answers and explanations unlock the moment you pass, so a failed attempt reports your score without handing out the key.'],
             ['Completion is recorded per lesson.', 'Progress is saved as each lesson is opened; there is no single “mark complete” button.'],
             ['Certificates are permanent.', 'A certificate code cannot be reassigned. Corrections are reviewed by the curriculum team.'],
           ]}

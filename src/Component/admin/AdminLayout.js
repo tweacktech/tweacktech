@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import SkipLink from '../SkipLink';
 import { normalizeImageUrl } from '../../lib/image';
 import { readToken } from '../../lib/token';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -251,6 +252,7 @@ const AdminLayout = () => {
 
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950">
+      <SkipLink />
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:block">
         {Sidebar}
@@ -258,7 +260,7 @@ const AdminLayout = () => {
 
       {/* Mobile sidebar */}
       {open && (
-        <div className="fixed inset-0 z-[70] lg:hidden">
+        <div className="fixed inset-0 z-panel lg:hidden">
           <div
             className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm"
             onClick={() => setOpen(false)}
@@ -297,7 +299,7 @@ const AdminLayout = () => {
             <NotificationBell />
             <ThemeToggle compact />
             {user?.avatar ? (
-              <img src={normalizeImageUrl(user.avatar)} alt="" className="h-8 w-8 rounded-lg object-cover" />
+              <img loading="lazy" decoding="async" src={normalizeImageUrl(user.avatar)} alt="" className="h-8 w-8 rounded-lg object-cover" />
             ) : (
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-red-100 text-xs font-bold text-red-700 dark:bg-red-950/60 dark:text-red-400">
                 {`${user?.firstName?.[0] || ''}${user?.lastName?.[0] || ''}` || 'A'}
@@ -306,7 +308,7 @@ const AdminLayout = () => {
           </div>
         </header>
 
-        <main className="p-4 sm:p-6 lg:p-8">
+        <main id="main-content" tabIndex={-1} className="p-4 sm:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>

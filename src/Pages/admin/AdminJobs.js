@@ -305,7 +305,7 @@ const AdminJobs = () => {
             <div key={job.id} className="card flex flex-col p-5 card-hover">
               <div className="flex items-start gap-3">
                 {job.companyLogo ? (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={job.companyLogo}
                     alt=""
                     className="h-11 w-11 rounded-xl object-cover"

@@ -571,7 +571,7 @@ const AdminCourseBuilder = () => {
             enrolled.map((enrollment) => (
               <div key={enrollment.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800">
                 {enrollment.user?.avatar ? (
-                  <img src={enrollment.user.avatar} alt="" className="h-9 w-9 rounded-full object-cover" />
+                  <img loading="lazy" decoding="async" src={enrollment.user.avatar} alt="" className="h-9 w-9 rounded-full object-cover" />
                 ) : (
                   <span className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     {`${enrollment.user?.firstName?.[0] || ''}${enrollment.user?.lastName?.[0] || ''}`}

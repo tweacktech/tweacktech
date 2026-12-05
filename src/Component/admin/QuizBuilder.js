@@ -276,7 +276,7 @@ const QuizBuilder = ({ api, assignment, onClose, onChanged }) => {
                   className="input-field"
                 />
               </Field>
-              <Field label="Explanation (shown after submit)" htmlFor="q-explanation">
+              <Field label="Explanation (shown to students who pass)" htmlFor="q-explanation">
                 <input
                   id="q-explanation"
                   value={draft.explanation}

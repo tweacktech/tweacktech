@@ -521,6 +521,14 @@ export class AssignmentsService {
       where: { assignmentId_userId: { assignmentId, userId: user.sub } },
     });
 
+    const passed = submission ? hasPassedQuiz(assignment, submission.score) : false;
+    const storedResult = submission?.quizResult ? safeJson(submission.quizResult) : null;
+    // A student who has not passed yet gets the score, not the answer key.
+    const visibleResult =
+      isStudent && storedResult && !passed
+        ? { ...storedResult, breakdown: this.redactQuizBreakdown(storedResult.breakdown) }
+        : storedResult;
+
     return {
       id: assignment.id,
       title: assignment.title,
@@ -544,9 +552,28 @@ export class AssignmentsService {
         })),
         ...(isStudent ? {} : { explanation: question.explanation }),
       })),
-      submission,
-      result: submission?.quizResult ? safeJson(submission.quizResult) : null,
+      submission:
+        submission && !(isStudent && !passed)
+          ? submission
+          : submission
+          ? { ...submission, quizResult: null }
+          : null,
+      result: visibleResult,
     };
+  }
+
+  /**
+   * Drop the answer key from a quiz result. Correct answers and explanations
+   * are earned by passing; before that, a blank submission would otherwise
+   * hand out every answer for a free retake.
+   */
+  private redactQuizBreakdown(breakdown: unknown) {
+    if (!Array.isArray(breakdown)) return [];
+    return breakdown.map((entry) => {
+      if (!entry || typeof entry !== 'object') return entry;
+      const { correctAnswer, explanation, ...rest } = entry as Record<string, unknown>;
+      return rest;
+    });
   }
 
   /** Accepts a single question object or `{ questions: [...] }`. */
@@ -949,14 +976,18 @@ export class AssignmentsService {
       userId,
       autoGraded: true,
     });
+    const visibleBreakdown = passed
+      ? breakdown
+      : this.redactQuizBreakdown(breakdown);
     return {
       ...submission,
+      quizResult: passed ? submission.quizResult : null,
       result: {
         earnedPoints,
         totalPoints,
         percentage: Math.round(percentage * 100),
         passed,
-        breakdown,
+        breakdown: visibleBreakdown,
       },
     };
   }

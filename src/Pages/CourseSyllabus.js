@@ -265,7 +265,7 @@ const CourseSyllabus = () => {
                     ],
                     [
                       'Retakes',
-                      'You can retake a quiz as often as you need. Every answer includes a short explanation so a wrong attempt still teaches you something.',
+                      'You can retake a quiz as often as you need. The score tells you how close you are; correct answers and explanations unlock once you pass.',
                     ],
                     [
                       'Completion',

@@ -487,7 +487,7 @@ const AdminPayments = () => {
                 <div className="mt-2 space-y-2">
                   {/\.(png|jpe?g|webp|gif)(\?|$)/i.test(active.proofUrl) ? (
                     <a href={active.proofUrl} target="_blank" rel="noreferrer">
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={active.proofUrl}
                         alt="Payment proof"
                         className="max-h-72 w-full rounded-lg border border-slate-200 object-contain dark:border-slate-700"

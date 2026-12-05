@@ -62,8 +62,12 @@ export class EnrollmentsController {
     );
   }
 
+  // Completion is earned by finishing lessons, never by calling an endpoint.
+  // Staff keep this as a manual override; students cannot mark a course
+  // complete (and collect its certificate) without doing the work.
   @Patch(':id/complete')
-  @Roles(Role.SUPERADMIN, Role.ADMIN, Role.STAFF, Role.STUDENT)
+  @Roles(Role.SUPERADMIN, Role.ADMIN, Role.STAFF)
+  @RequirePermissions('MANAGE_COURSES')
   async markCompleted(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: any,

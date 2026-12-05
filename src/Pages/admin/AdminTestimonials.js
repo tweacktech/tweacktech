@@ -89,7 +89,7 @@ const AdminTestimonials = () => {
             <article key={item.id} className="card p-5">
               <div className="flex flex-wrap items-start gap-4">
                 {item.avatar ? (
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={normalizeImageUrl(item.avatar)}
                     alt=""
                     className="h-11 w-11 shrink-0 rounded-full object-cover"

@@ -229,7 +229,7 @@ const JobDetail = () => {
                 <div className="card p-6">
                   <div className="flex items-start gap-4">
                     {job.companyLogo ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={job.companyLogo}
                         alt=""
                         className="h-16 w-16 rounded-2xl object-cover"

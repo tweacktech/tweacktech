@@ -7,6 +7,20 @@ module.exports = {
   darkMode: 'class',
   theme: {
     extend: {
+      fontFamily: {
+        sans: [
+          'Inter',
+          'ui-sans-serif',
+          'system-ui',
+          '-apple-system',
+          'BlinkMacSystemFont',
+          'Segoe UI',
+          'Roboto',
+          'Helvetica Neue',
+          'Arial',
+          'sans-serif',
+        ],
+      },
       colors: {
         red: {
           50: '#fef2f2',
@@ -52,6 +66,17 @@ module.exports = {
         'fade-in': 'fade-in 0.5s ease-out',
         'slide-up': 'slide-up 0.7s ease-out',
         'pulse-red': 'pulse-red 2s infinite',
+      },
+      // One stacking order for the whole app. Anything new picks a named
+      // layer instead of inventing another `z-[97]`.
+      zIndex: {
+        nav: '50',
+        floating: '60',
+        panel: '70',
+        toast: '95',
+        banner: '100',
+        modal: '120',
+        skip: '130',
       },
     },
   },

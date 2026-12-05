@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { normalizeImageUrl } from '../lib/image';
+import SkipLink from './SkipLink';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Award,
@@ -90,7 +91,8 @@ const Navbar = () => {
     `${user?.firstName?.[0] || ''}${user?.lastName?.[0] || ''}`.toUpperCase() || 'U';
 
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl">
+    <header className="sticky top-0 z-nav border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xl">
+      <SkipLink />
       <div className="container-page">
         <div className="flex h-16 items-center justify-between gap-2 sm:gap-3">
           <Link to="/" className="flex items-center gap-2.5 shrink-0" aria-label="TweackTech home">

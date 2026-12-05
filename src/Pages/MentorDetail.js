@@ -268,7 +268,7 @@ const MentorDetail = () => {
                     className="flex items-center gap-4 px-4 py-4 transition hover:bg-slate-50 dark:hover:bg-slate-800/50 sm:px-6"
                   >
                     {course.thumbnail ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={course.thumbnail}
                         alt=""
                         className="h-16 w-24 shrink-0 rounded-xl object-cover"

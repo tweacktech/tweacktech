@@ -258,7 +258,7 @@ const AdminCourses = () => {
             <div key={course.id} className="card overflow-hidden card-hover">
               <div className="relative h-36 bg-slate-100 dark:bg-slate-800">
                 {course.thumbnail ? (
-                  <img src={course.thumbnail} alt="" className="h-full w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={course.thumbnail} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <div className="grid h-full place-items-center text-slate-400">
                     <BookOpen className="h-8 w-8" />

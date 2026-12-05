@@ -124,7 +124,11 @@ const LoginPage = () => {
             )}
 
             {error && (
-              <div className="mb-5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+              <div
+                id="login-error"
+                role="alert"
+                className="mb-5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-400"
+              >
                 {error}
               </div>
             )}
@@ -140,6 +144,8 @@ const LoginPage = () => {
                     id="email"
                     type="email"
                     autoComplete="email"
+                    aria-invalid={error ? 'true' : undefined}
+                    aria-describedby={error ? 'login-error' : undefined}
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -167,11 +173,13 @@ const LoginPage = () => {
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
+                    aria-invalid={error ? 'true' : undefined}
+                    aria-describedby={error ? 'login-error' : undefined}
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="input-field pl-10 pr-10"
-                    placeholder="Enter your password"
+                    placeholder="Enter your password…"
                   />
                   <button
                     type="button"

@@ -59,11 +59,17 @@ export class MediaService {
     const buffer = await this.bufferFor(file);
     if (!buffer) throw new BadRequestException('The uploaded file is empty');
 
+    // Uploads are open to every signed-in account, so cap the total a single
+    // account can store. Without this, one account can fill the Cloudinary
+    // plan and take the whole site's images offline.
+    await this.assertWithinQuota(userId, buffer.length);
+    const safeFolder = MediaService.safeFolder(folder);
+
     if (this.cloudinaryReady) {
       try {
         const result = await this.uploadToCloudinary(
           buffer,
-          folder,
+          safeFolder,
           file.mimetype,
         );
         const media = await this.record({
@@ -74,7 +80,7 @@ export class MediaService {
           url: result.secure_url,
           cloudinaryPublicId: result.public_id,
           resourceType: result.resource_type,
-          folder,
+          folder: safeFolder,
           uploadedBy: userId,
         });
         return this.present(media);
@@ -87,12 +93,39 @@ export class MediaService {
       }
     }
 
-    const saved = await this.saveLocally(buffer, file, folder);
+    const saved = await this.saveLocally(buffer, file, safeFolder);
     const media = await this.record({
       ...saved,
       uploadedBy: userId,
     });
     return this.present(media);
+  }
+
+  private static readonly USER_QUOTA_BYTES = 1024 * 1024 * 1024; // 1 GB
+  private static readonly FOLDER_PATTERN = /[^a-zA-Z0-9/_-]/g;
+
+  private static safeFolder(folder: string) {
+    const cleaned = String(folder || 'uploads')
+      .replace(MediaService.FOLDER_PATTERN, '')
+      .replace(/^\/+|\/+$/g, '')
+      .slice(0, 80);
+    return cleaned || 'uploads';
+  }
+
+  private async assertWithinQuota(userId: string | undefined, incoming: number) {
+    if (!userId) return;
+    const used = await this.prisma.mediaFile.aggregate({
+      where: { uploadedBy: userId },
+      _sum: { size: true },
+    });
+    const total = Number(used._sum.size || 0) + Number(incoming || 0);
+    if (total > MediaService.USER_QUOTA_BYTES) {
+      throw new BadRequestException({
+        message:
+          'You have reached the 1 GB storage limit for your account. Delete old uploads before adding more.',
+        code: 'MEDIA_QUOTA_EXCEEDED',
+      });
+    }
   }
 
   /** Accepts a browser/n8n data URL and returns a delivered image URL. */

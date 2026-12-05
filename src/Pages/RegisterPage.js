@@ -130,7 +130,11 @@ const RegisterPage = () => {
             </div>
 
             {error && (
-              <div className="mb-5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-400">
+              <div
+                id="register-error"
+                role="alert"
+                className="mb-5 rounded-xl border border-red-200 dark:border-red-900/60 bg-red-50 dark:bg-red-950/40 px-4 py-3 text-sm text-red-700 dark:text-red-400"
+              >
                 {error}
               </div>
             )}
@@ -172,6 +176,8 @@ const RegisterPage = () => {
                     id="email"
                     type="email"
                     autoComplete="email"
+                    aria-invalid={error ? 'true' : undefined}
+                    aria-describedby={error ? 'register-error' : undefined}
                     required
                     value={form.email}
                     onChange={update('email')}
@@ -189,6 +195,8 @@ const RegisterPage = () => {
                     id="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete="new-password"
+                    aria-invalid={error ? 'true' : undefined}
+                    aria-describedby={error ? 'register-error' : undefined}
                     required
                     minLength={8}
                     value={form.password}

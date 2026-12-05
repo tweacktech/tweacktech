@@ -1,4 +1,5 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Role } from '@prisma/client';
 import { PrismaService } from '../common/services/prisma.service';
 
 export type TutorMode = 'explain' | 'takeaways' | 'quiz' | 'ask';
@@ -101,10 +102,63 @@ export class AiService {
     return { enabled };
   }
 
+  /** Mirrors the lesson API's access rules before any content is summarised. */
+  private async assertLessonAccess(
+    lesson: {
+      isFree: boolean;
+      unlockAfterDays: number | null;
+      unlockAt: Date | null;
+      module: {
+        courseId: string;
+        unlockAfterDays: number | null;
+        unlockAt: Date | null;
+      };
+    },
+    user: { sub: string; role: Role },
+  ) {
+    const staffRoles: string[] = [Role.SUPERADMIN, Role.ADMIN, Role.STAFF];
+    if (staffRoles.includes(String(user.role))) return;
+    if (lesson.isFree) return;
+
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: {
+        userId_courseId: {
+          userId: user.sub,
+          courseId: lesson.module.courseId,
+        },
+      },
+      select: { status: true, enrolledAt: true, startAt: true },
+    });
+    const status = enrollment ? String(enrollment.status) : '';
+    if (!enrollment || !['ACTIVE', 'COMPLETED'].includes(status)) {
+      throw new ForbiddenException(
+        'Enrol in this course to use the study assistant on its lessons.',
+      );
+    }
+
+    const dayMs = 24 * 60 * 60 * 1000;
+    const start = new Date(enrollment.startAt || enrollment.enrolledAt).getTime();
+    const relativeDays =
+      (lesson.module.unlockAfterDays || 0) + (lesson.unlockAfterDays || 0);
+    let unlockTime = start + relativeDays * dayMs;
+    [lesson.unlockAt, lesson.module.unlockAt]
+      .filter(Boolean)
+      .forEach((value) => {
+        unlockTime = Math.max(unlockTime, new Date(value as Date).getTime());
+      });
+
+    if (Date.now() < unlockTime) {
+      throw new ForbiddenException(
+        'This lesson has not unlocked yet. The study assistant will be available when it does.',
+      );
+    }
+  }
+
   async tutor(input: {
     lessonId: string;
     question?: string;
     mode?: TutorMode;
+    user: { sub: string; role: Role; permissions?: string[] };
   }): Promise<TutorReply> {
     const mode: TutorMode = ['explain', 'takeaways', 'quiz', 'ask'].includes(
       String(input.mode || ''),
@@ -128,15 +182,28 @@ export class AiService {
         title: true,
         description: true,
         readingContent: true,
+        isFree: true,
+        isPublished: true,
+        unlockAfterDays: true,
+        unlockAt: true,
         module: {
           select: {
             title: true,
-            course: { select: { title: true } },
+            unlockAfterDays: true,
+            unlockAt: true,
+            courseId: true,
+            course: { select: { title: true, isPublished: true } },
           },
         },
       },
     });
-    if (!lesson) throw new NotFoundException('Lesson not found');
+    // The tutor summarises lesson content, so it must enforce the same access
+    // rules as the lesson API — otherwise any signed-in user could read a paid
+    // guide by asking for "key takeaways".
+    if (!lesson || !lesson.isPublished || !lesson.module?.course?.isPublished) {
+      throw new NotFoundException('Lesson not found');
+    }
+    await this.assertLessonAccess(lesson, input.user);
 
     const question = String(input.question || '').trim().slice(0, 500);
 

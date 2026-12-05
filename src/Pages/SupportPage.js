@@ -142,7 +142,7 @@ const SupportPage = () => {
 
             <button
               type="submit"
-              className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-3 rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 transform hover:-translate-y-0.5"
+              className="w-full bg-red-600 hover:bg-red-700 text-white font-medium py-3 rounded-lg shadow-lg hover:shadow-xl transition-[transform,box-shadow] duration-200 transform hover:-translate-y-0.5"
             >
               {isAuthenticated ? 'Submit Ticket' : 'Sign in to submit'}
             </button>

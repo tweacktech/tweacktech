@@ -170,7 +170,7 @@ const JobListings = () => {
                   className="card card-hover flex items-start gap-4 p-5"
                 >
                   {job.companyLogo ? (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={job.companyLogo}
                       alt=""
                       className="h-12 w-12 rounded-xl object-cover"
@@ -240,7 +240,7 @@ const JobListings = () => {
                 >
                   <div className="flex items-start gap-4">
                     {job.companyLogo ? (
-                      <img
+                      <img loading="lazy" decoding="async"
                         src={job.companyLogo}
                         alt=""
                         className="h-12 w-12 rounded-xl object-cover"

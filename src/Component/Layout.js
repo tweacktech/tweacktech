@@ -2,14 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Outlet } from 'react-router-dom';
 import Navbar from './Navbar';
 import Footer from './Footer';
-import ThemeToggle from './ThemeToggle';
-import { useTheme } from '../ThemeContext';
-import { useAuth } from '../AuthContext';
-import { Menu, X, Smartphone, Desktop, Tablet } from 'lucide-react';
+import SkipLink from './SkipLink';
+import { X, Smartphone } from 'lucide-react';
 
 const Layout = () => {
-  const { isAuthenticated } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [showInstall, setShowInstall] = useState(false);
   const [deferredPrompt, setDeferredPrompt] = useState(null);
 
@@ -35,10 +31,11 @@ const Layout = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900 transition-colors duration-300">
+    <div className="min-h-screen flex flex-col bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
+      <SkipLink />
       {/* PWA Install Banner */}
       {showInstall && deferredPrompt && (
-        <div className="fixed top-4 left-4 right-4 z-[60] flex items-center justify-between bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg p-4 transform transition-transform duration-300 translate-y-0">
+        <div className="fixed top-4 left-4 right-4 z-floating flex items-center justify-between bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg p-4 transform transition-transform duration-300 translate-y-0">
           <div className="flex items-center gap-3 flex-1">
             <div className="w-10 h-10 bg-red-100 dark:bg-red-900/20 rounded-lg flex items-center justify-center">
               <Smartphone className="w-5 h-5 text-red-600 dark:text-red-400" />
@@ -66,7 +63,7 @@ const Layout = () => {
       )}
 
       <Navbar />
-      <main className="flex-grow w-full">
+      <main id="main-content" tabIndex={-1} className="flex-grow w-full">
         <Outlet />
       </main>
       <Footer />

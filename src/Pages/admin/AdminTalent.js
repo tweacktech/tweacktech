@@ -224,7 +224,7 @@ const AdminTalent = () => {
               <div className="px-5 pb-5">
                 <div className="-mt-8 flex items-end justify-between">
                   {profile.avatar || profile.user?.avatar ? (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={normalizeImageUrl(profile.avatar || profile.user.avatar)}
                       alt=""
                       className="h-16 w-16 rounded-2xl border-4 border-white object-cover dark:border-slate-900"

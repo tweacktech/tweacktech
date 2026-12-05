@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Download, Link, Loader2, Video, AlertTriangle } from 'lucide-react';
+import { Download, Link, Loader2, AlertTriangle } from 'lucide-react';
 import Footer from '../Component/Footer';
 import Navbar from '../Component/Navbar';
 
@@ -114,7 +114,7 @@ const VideoDownloader = () => {
         {videoInfo && (
           <div className="bg-gray-50 rounded-lg p-4">
             <div className="mb-4 rounded-lg overflow-hidden shadow-md">
-              <img 
+              <img loading="lazy" decoding="async" 
                 src={videoInfo.thumbnail} 
                 alt="Video Thumbnail" 
                 className="w-full h-48 object-cover"

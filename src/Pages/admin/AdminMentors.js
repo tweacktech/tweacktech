@@ -220,7 +220,7 @@ const AdminMentors = () => {
               <div className="px-4 pb-4">
                 <div className="-mt-8 flex items-end gap-3">
                   {mentor.bannerImage || mentor.user?.avatar ? (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={normalizeImageUrl(mentor.bannerImage || mentor.user.avatar)}
                       alt=""
                       className="h-16 w-16 rounded-xl border-4 border-white object-cover dark:border-slate-900"
@@ -290,7 +290,7 @@ const AdminMentors = () => {
         <form onSubmit={save} className="space-y-4">
           <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 p-3 dark:border-slate-700">
             {form.bannerImage ? (
-              <img src={normalizeImageUrl(form.bannerImage)} alt="" className="h-14 w-14 rounded-xl object-cover" />
+              <img loading="lazy" decoding="async" src={normalizeImageUrl(form.bannerImage)} alt="" className="h-14 w-14 rounded-xl object-cover" />
             ) : (
               <span className="grid h-14 w-14 place-items-center rounded-xl bg-slate-100 text-slate-400 dark:bg-slate-800">
                 <Award className="h-5 w-5" />

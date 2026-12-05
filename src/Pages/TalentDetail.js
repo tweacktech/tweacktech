@@ -129,7 +129,7 @@ const TalentDetail = () => {
                   <div className="-mt-10 flex flex-wrap items-end justify-between gap-4">
                     <div className="flex items-end gap-4">
                       {profile.avatar || profile.user?.avatar ? (
-                        <img
+                        <img loading="lazy" decoding="async"
                           src={normalizeImageUrl(profile.avatar || profile.user.avatar)}
                           alt=""
                           className="h-24 w-24 rounded-2xl border-4 border-white object-cover shadow-lg dark:border-slate-900"
