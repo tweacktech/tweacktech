@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 const MAX_ARCHIVE_BYTES = 30_000_000;
-const FETCH_TIMEOUT_MS = 25_000;
+const FETCH_TIMEOUT_MS = 20_000;
 
 const ALLOWED_HOSTS = new Set([
   'github.com',
