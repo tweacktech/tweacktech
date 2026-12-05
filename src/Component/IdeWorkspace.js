@@ -220,7 +220,7 @@ const IdeWorkspace = ({
     scope === 'cloud' ? Number(scopeCloudLimits.usedBytes) || 0 : 0;
   const cloudQuotaBytes =
     scope === 'cloud'
-      ? Number(scopeCloudLimits.quotaBytes) || 1_000_000_000
+      ? Number(scopeCloudLimits.quotaBytes) || 1_073_741_824
       : 0;
 
   /* ---------------------------------------------------------------------- */
@@ -480,7 +480,7 @@ const IdeWorkspace = ({
         );
         setCloudLimits((prev) => {
           if (!prev || prev.quotaBytes === undefined) return prev;
-          const quota = Number(prev.quotaBytes) || 1_000_000_000;
+          const quota = Number(prev.quotaBytes) || 1_073_741_824;
           const usedBytes = Math.max(
             0,
             (Number(prev.usedBytes) || 0) - previousBytes,

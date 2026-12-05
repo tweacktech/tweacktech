@@ -4,7 +4,7 @@ export const IDE_LIMITS = {
   projects: 5,
   projectsWhenLarge: 3,
   projectsWhenHuge: 2,
-  quotaBytes: 1_000_000_000,
+  quotaBytes: 1_073_741_824,
   nodes: 400,
   files: 300,
   depth: 10,
