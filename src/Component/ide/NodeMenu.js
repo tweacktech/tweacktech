@@ -21,6 +21,7 @@ const NodeMenu = ({
   onDelete,
 }) => {
   const ref = useRef(null);
+  const restoreRef = useRef(null);
   const [position, setPosition] = useState({ left: menu?.x || 0, top: menu?.y || 0 });
 
   useLayoutEffect(() => {
@@ -39,10 +40,32 @@ const NodeMenu = ({
 
   useEffect(() => {
     if (!menu) return undefined;
+    restoreRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const close = () => onClose();
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+      const panel = ref.current;
+      if (!panel) return;
+      const items = Array.from(panel.querySelectorAll('[role="menuitem"]'));
+      if (!items.length) return;
+      event.preventDefault();
+      const index = items.indexOf(document.activeElement);
+      let next = 0;
+      if (event.key === 'End') next = items.length - 1;
+      else if (event.key === 'ArrowDown') next = index === -1 ? 0 : (index + 1) % items.length;
+      else if (event.key === 'ArrowUp') {
+        next = index === -1 ? items.length - 1 : (index - 1 + items.length) % items.length;
+      }
+      items[next].focus();
     };
+    const panel = ref.current;
+    if (panel) panel.focus();
     window.addEventListener('pointerdown', close);
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', close);
@@ -52,6 +75,10 @@ const NodeMenu = ({
       window.removeEventListener('keydown', onKey);
       window.removeEventListener('resize', close);
       window.removeEventListener('scroll', close, true);
+      const element = restoreRef.current;
+      if (element && document.contains(element) && typeof element.focus === 'function') {
+        element.focus();
+      }
     };
   }, [menu, onClose]);
 
@@ -62,21 +89,22 @@ const NodeMenu = ({
   const item = (label, Icon, action, options = {}) => (
     <button
       type="button"
+      role="menuitem"
       onClick={(event) => {
         event.stopPropagation();
         onClose();
         action(node);
       }}
-      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11px] font-medium transition ${
+      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium outline-none transition focus-visible:bg-slate-800 focus-visible:text-white ${
         options.danger
-          ? 'text-red-300 hover:bg-red-950/50'
-          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+          ? 'text-red-300 hover:bg-red-950/50 focus-visible:bg-red-950/60'
+          : 'text-slate-200 hover:bg-slate-800 hover:text-white'
       }`}
     >
       <Icon className="h-3.5 w-3.5 shrink-0" />
       {label}
       {options.hint && (
-        <span className="ml-auto font-mono text-[9px] text-slate-600">{options.hint}</span>
+        <span className="ml-auto font-mono text-[10px] text-slate-400">{options.hint}</span>
       )}
     </button>
   );
@@ -86,12 +114,13 @@ const NodeMenu = ({
       ref={ref}
       role="menu"
       aria-label={`Actions for ${node.name}`}
+      tabIndex={-1}
       onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: position.left, top: position.top, width: MENU_WIDTH }}
-      className="fixed z-[125] rounded-xl border border-slate-700 bg-slate-900 p-1 shadow-2xl"
+      className="fixed z-[125] rounded-xl border border-slate-700 bg-slate-900 p-1 shadow-2xl outline-none"
     >
-      <p className="truncate px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+      <p className="truncate px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
         {node.name}
       </p>
       {item('New file here', FilePlus2, onNewFile)}

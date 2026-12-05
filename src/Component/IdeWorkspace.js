@@ -168,6 +168,12 @@ const IdeWorkspace = ({
   const [expanded, setExpanded] = useState(() => new Set());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [explorerOpen, setExplorerOpen] = useState(true);
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () =>
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(max-width: 639px)').matches,
+  );
   const [contextMenu, setContextMenu] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
@@ -415,7 +421,9 @@ const IdeWorkspace = ({
 
   useEffect(() => {
     if (!notice) return undefined;
-    const timer = setTimeout(() => setNotice(null), 4800);
+    // Errors stay until the reader dismisses them; confirmations can fade.
+    if (notice.tone === 'error') return undefined;
+    const timer = setTimeout(() => setNotice(null), 8000);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -525,15 +533,79 @@ const IdeWorkspace = ({
     return () => document.removeEventListener('visibilitychange', onHidden);
   }, [saveNow]);
 
+  // Track the mobile breakpoint so ARIA state (drawer vs sidebar) stays honest.
+  useEffect(() => {
+    const media =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(max-width: 639px)')
+        : null;
+    if (!media) return undefined;
+    const apply = (event) => setIsMobileViewport(event.matches);
+    apply({ matches: media.matches });
+    if (typeof media.addEventListener === 'function') {
+      media.addEventListener('change', apply);
+      return () => media.removeEventListener('change', apply);
+    }
+    if (typeof media.addListener === 'function') {
+      media.addListener(apply);
+      return () => media.removeListener(apply);
+    }
+    return undefined;
+  }, []);
+
   // Explorer means the inline sidebar on desktop and the slide-over on phones.
   const toggleExplorer = useCallback(() => {
-    const mobile =
-      typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(max-width: 639px)').matches;
-    if (mobile) setSidebarOpen((open) => !open);
+    if (isMobileViewport) setSidebarOpen((open) => !open);
     else setExplorerOpen((open) => !open);
-  }, []);
+  }, [isMobileViewport]);
+
+  // Escape closes the top-most open IDE surface. Overlay state lives in the
+  // component, so each value is read directly; the handler re-registers when
+  // the stack changes.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (String(event.key || '').toLowerCase() !== 'escape') return;
+      const closeOrder = [
+        contextMenu,
+        projectMenuOpen,
+        quickOpen,
+        newProjectOpen,
+        renameProjectOpen,
+        importOpen,
+        newFileOpen,
+        newFolderOpen,
+        Boolean(confirm),
+        sidebarOpen,
+      ];
+      for (const open of closeOrder) {
+        if (!open) continue;
+        if (contextMenu) setContextMenu(null);
+        else if (projectMenuOpen) setProjectMenuOpen(false);
+        else if (quickOpen) setQuickOpen(false);
+        else if (newProjectOpen) setNewProjectOpen(false);
+        else if (renameProjectOpen) setRenameProjectOpen(false);
+        else if (importOpen) setImportOpen(false);
+        else if (newFileOpen) setNewFileOpen(false);
+        else if (newFolderOpen) setNewFolderOpen(false);
+        else if (confirm) setConfirm(null);
+        else if (sidebarOpen) setSidebarOpen(false);
+        break;
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [
+    contextMenu,
+    projectMenuOpen,
+    quickOpen,
+    newProjectOpen,
+    renameProjectOpen,
+    importOpen,
+    newFileOpen,
+    newFolderOpen,
+    confirm,
+    sidebarOpen,
+  ]);
 
   // Study mode: the workspace stays put until Exit IDE is used.
   useEffect(() => {
@@ -1171,14 +1243,48 @@ const IdeWorkspace = ({
       run();
       return;
     }
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      const target = event.target;
-      const start = target.selectionStart;
-      const end = target.selectionEnd;
-      updateActive({ code: `${active.code.slice(0, start)}  ${active.code.slice(end)}` });
-      requestAnimationFrame(() => target.setSelectionRange(start + 2, start + 2));
-    }
+    if (event.key !== 'Tab') return;
+    // Leave Ctrl/Cmd/Alt combos alone: Ctrl/Cmd+Tab switches browser tabs and
+    // Alt+Tab switches apps. Tab indents; Shift+Tab outdents.
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+
+    const target = event.target;
+    const start = target.selectionStart;
+    const end = target.selectionEnd;
+    const value = active.code;
+    const blockStart = value.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+    const blockEndIndex = value.indexOf('\n', end);
+    const blockEnd = blockEndIndex === -1 ? value.length : blockEndIndex;
+    const block = value.slice(blockStart, blockEnd);
+    const lines = block.split('\n');
+    const nextLines = event.shiftKey
+      ? lines.map((line) => line.replace(/^ {1,2}/, ''))
+      : lines.map((line) => (line ? `  ${line}` : line));
+    const nextValue =
+      value.slice(0, blockStart) + nextLines.join('\n') + value.slice(blockEnd);
+
+    // Map the old selection onto the re-indented block.
+    const shiftAt = (position) => {
+      let shift = 0;
+      let acc = 0;
+      for (let index = 0; index < lines.length; index += 1) {
+        const oldLength = lines[index].length;
+        const delta = nextLines[index].length - oldLength;
+        if (position <= acc + oldLength) return shift + (position - acc) + delta;
+        shift += delta;
+        acc += oldLength + 1;
+      }
+      return shift;
+    };
+    const newStart = Math.max(blockStart, blockStart + shiftAt(start));
+    const newEnd = Math.max(newStart, Math.min(nextValue.length, blockStart + shiftAt(end)));
+
+    updateActive({ code: nextValue });
+    requestAnimationFrame(() => {
+      const editor = event.target;
+      editor.setSelectionRange(newStart, Math.max(newStart, newEnd));
+    });
   };
 
   const updateCursor = (event) => {
@@ -1268,6 +1374,8 @@ const IdeWorkspace = ({
       ? 'Retry save'
       : 'Saved to account';
 
+  const liveText = `${saveLabel}. ${status}.`;
+
   /* ---------------------------------------------------------------------- */
   /* Render                                                                  */
   /* ---------------------------------------------------------------------- */
@@ -1306,7 +1414,7 @@ const IdeWorkspace = ({
             </p>
             <Link
               to="/"
-              className="text-[11px] font-semibold text-slate-500 underline-offset-4 hover:text-white hover:underline"
+              className="text-[11px] font-semibold text-slate-400 underline-offset-4 hover:text-white hover:underline"
             >
               Exit IDE
             </Link>
@@ -1319,7 +1427,7 @@ const IdeWorkspace = ({
   const explorer = (
     <>
       <div className="flex flex-none items-center justify-between border-b border-slate-800 px-3 py-2">
-        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+        <span className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
           Explorer
         </span>
         <div className="flex items-center gap-0.5">
@@ -1372,7 +1480,7 @@ const IdeWorkspace = ({
         />
       </div>
 
-      <div className="flex-none border-t border-slate-800 px-3 py-2 text-[10px] leading-4 text-slate-500">
+      <div className="flex-none border-t border-slate-800 px-3 py-2 text-[11px] leading-4 text-slate-400">
         <p className="flex items-center gap-1.5">
           {scope === 'cloud' ? (
             <Cloud className="h-3 w-3 text-emerald-400" />
@@ -1407,6 +1515,8 @@ const IdeWorkspace = ({
             type="button"
             onClick={toggleProjectMenu}
             aria-expanded={projectMenuOpen}
+            aria-haspopup="dialog"
+            aria-controls="ide-project-menu"
             className="flex min-w-0 items-center gap-1.5 rounded-lg border border-slate-700 px-2 py-1.5 text-xs font-semibold text-slate-200 hover:border-slate-500 hover:text-white"
           >
             <FolderGit2 className="h-3.5 w-3.5 shrink-0 text-red-400" />
@@ -1442,7 +1552,7 @@ const IdeWorkspace = ({
           )}
         </div>
 
-        <span className="hidden min-w-0 truncate text-[11px] text-slate-600 xl:inline">
+        <span className="hidden min-w-0 truncate text-[11px] text-slate-400 xl:inline">
           {heading}
         </span>
 
@@ -1451,7 +1561,8 @@ const IdeWorkspace = ({
             type="button"
             onClick={() => saveNow()}
             title={scope === 'cloud' ? saveLabel : 'Saved automatically in this browser'}
-            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[10px] font-semibold sm:text-[11px] ${
+            aria-keyshortcuts="Control+S"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-[11px] font-semibold ${
               saveState === 'error'
                 ? 'border-amber-700 bg-amber-950/30 text-amber-300'
                 : 'border-slate-800 text-slate-400 hover:border-slate-600 hover:text-slate-200'
@@ -1474,6 +1585,8 @@ const IdeWorkspace = ({
             onClick={() => setGuideOpenState(!guideOpen)}
             title="IDE guide"
             aria-label="IDE guide"
+            aria-expanded={guideOpen}
+            aria-controls="ide-guide-panel"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 px-2 py-1.5 text-slate-400 hover:border-slate-600 hover:text-white"
           >
             <HelpCircle className="h-3.5 w-3.5" />
@@ -1483,13 +1596,14 @@ const IdeWorkspace = ({
           <button
             type="button"
             onClick={() => setQuickOpen(true)}
-            title="Quick open (Ctrl+P)"
+            title="Quick open (Ctrl/Cmd+P)"
             aria-label="Quick open a file"
+            aria-keyshortcuts="Control+P"
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 px-2 py-1.5 text-slate-400 hover:border-slate-600 hover:text-white"
           >
             <Search className="h-3.5 w-3.5" />
-            <kbd className="hidden rounded border border-slate-700 px-1 text-[9px] text-slate-500 lg:block">
-              Ctrl P
+            <kbd className="hidden rounded border border-slate-700 px-1 text-[10px] text-slate-400 lg:block">
+              Ctrl/Cmd P
             </kbd>
           </button>
 
@@ -1498,8 +1612,10 @@ const IdeWorkspace = ({
             onClick={toggleExplorer}
             className="rounded-lg border border-slate-800 p-1.5 text-slate-400 hover:border-slate-600 hover:text-white"
             aria-label="Toggle explorer"
-            aria-expanded={explorerOpen}
-            title="Toggle explorer (Ctrl+B)"
+            aria-expanded={isMobileViewport ? sidebarOpen : explorerOpen}
+            aria-controls="ide-explorer"
+            aria-keyshortcuts="Control+B"
+            title="Toggle explorer (Ctrl/Cmd+B)"
           >
             <PanelLeft className="h-4 w-4" />
           </button>
@@ -1522,6 +1638,7 @@ const IdeWorkspace = ({
 
       <div className="flex min-h-0 flex-1">
         <aside
+          id="ide-explorer"
           className={`${
             explorerOpen ? 'hidden sm:flex' : 'hidden'
           } w-56 shrink-0 flex-col border-r border-slate-800 bg-slate-900/60 lg:w-64`}
@@ -1534,6 +1651,7 @@ const IdeWorkspace = ({
             className="fixed inset-0 z-[110] flex bg-slate-950/80 sm:hidden"
             onClick={() => setSidebarOpen(false)}
             role="dialog"
+            aria-modal="true"
             aria-label="Project files"
           >
             <aside
@@ -1552,13 +1670,14 @@ const IdeWorkspace = ({
                 key={file.id}
                 className={`group flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] sm:text-xs ${
                   file.id === project.activeId
-                    ? 'border-red-500/60 bg-red-600/15 text-white'
+                    ? 'border-red-500/60 bg-red-600/15 font-semibold text-white'
                     : 'border-slate-800 text-slate-400 hover:border-slate-700'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => openFile(file.id)}
+                  aria-current={file.id === project.activeId ? 'true' : undefined}
                   className="flex max-w-[10rem] items-center gap-1.5"
                   title={nodePath(project.nodes, file.id)}
                 >
@@ -1591,12 +1710,13 @@ const IdeWorkspace = ({
               type="button"
               onClick={run}
               disabled={running || !active}
-              className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500 disabled:opacity-50"
+              aria-keyshortcuts="Control+Enter"
+              className="inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-400 disabled:cursor-not-allowed disabled:bg-red-950 disabled:text-red-200"
             >
               {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
               {running ? 'Running…' : 'Run'}
-              <span className="ml-1 hidden text-[10px] font-medium opacity-70 sm:inline">
-                Ctrl+Enter
+              <span className="ml-1 hidden text-[11px] font-medium sm:inline">
+                Ctrl/Cmd+Enter
               </span>
             </button>
             <button
@@ -1619,7 +1739,7 @@ const IdeWorkspace = ({
               <PanelLeft className="h-3.5 w-3.5" /> Files
             </button>
             {loadingProject && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+              <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-400">
                 <Loader2 className="h-3 w-3 animate-spin" /> Opening…
               </span>
             )}
@@ -1641,7 +1761,7 @@ const IdeWorkspace = ({
           </div>
 
           <div className="relative flex min-h-[140px] flex-1 overflow-auto bg-[#0b1020] font-mono text-[13px] leading-6">
-            <div className="sticky left-0 z-10 shrink-0 select-none border-r border-slate-800 bg-[#0b1020] px-3 py-3 text-right text-slate-600 sm:px-3">
+            <div className="sticky left-0 z-10 shrink-0 select-none border-r border-slate-800 bg-[#0b1020] px-3 py-3 text-right text-slate-400 sm:px-3">
               {lineNumbers.map((number) => (
                 <div
                   key={number}
@@ -1698,7 +1818,8 @@ const IdeWorkspace = ({
                 spellCheck={false}
                 wrap="off"
                 aria-label="Code editor"
-                className="absolute inset-0 resize-none overflow-auto bg-transparent px-3 py-3 font-mono text-[13px] leading-6 text-transparent caret-slate-100 outline-none"
+                aria-keyshortcuts="Control+Enter"
+                className="absolute inset-0 resize-none overflow-auto bg-transparent px-3 py-3 font-mono text-[13px] leading-6 text-transparent caret-slate-100 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500"
               />
             </div>
           </div>
@@ -1707,17 +1828,31 @@ const IdeWorkspace = ({
             <button
               type="button"
               onClick={() => setResultsOpen(true)}
+              aria-expanded={false}
+              aria-controls="ide-output-region"
               className="flex-none border-t border-slate-800 bg-slate-950 px-3 py-2 text-left text-xs font-semibold text-slate-400"
             >
               Show output &amp; problems
               {diagnostics.length ? ` (${diagnostics.length})` : ''} ▴
             </button>
           ) : (
-            <div className="flex h-[clamp(150px,30vh,36%)] min-h-[150px] flex-none flex-col overflow-y-auto border-t border-slate-800 bg-slate-950 sm:min-h-[180px] sm:flex-row sm:overflow-hidden">
+            <div
+              id="ide-output-region"
+              aria-label="Run output"
+              className="flex h-[clamp(150px,30vh,36%)] min-h-[150px] flex-none flex-col overflow-y-auto border-t border-slate-800 bg-slate-950 sm:min-h-[180px] sm:flex-row sm:overflow-hidden"
+            >
               <div className="flex min-w-0 flex-1 flex-col">
-                <div className="flex flex-none items-center gap-2 overflow-x-auto border-b border-slate-800 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-500 no-scrollbar sm:gap-3">
+                <div
+                  role="tablist"
+                  aria-label="Run output"
+                  className="flex flex-none items-center gap-2 overflow-x-auto border-b border-slate-800 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400 no-scrollbar sm:gap-3"
+                >
                   <button
                     type="button"
+                    role="tab"
+                    id="ide-console-tab"
+                    aria-selected={tab === 'console'}
+                    aria-controls="ide-console-panel"
                     onClick={() => setTab('console')}
                     className={tab === 'console' ? 'text-red-400' : 'hover:text-slate-300'}
                   >
@@ -1725,6 +1860,10 @@ const IdeWorkspace = ({
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    id="ide-problems-tab"
+                    aria-selected={tab === 'problems'}
+                    aria-controls="ide-problems-panel"
                     onClick={() => setTab('problems')}
                     className={tab === 'problems' ? 'text-red-400' : 'hover:text-slate-300'}
                   >
@@ -1733,13 +1872,21 @@ const IdeWorkspace = ({
                   <button
                     type="button"
                     onClick={() => setResultsOpen(false)}
-                    className="ml-auto shrink-0 text-[10px] normal-case tracking-normal text-slate-500 hover:text-white"
+                    aria-controls="ide-output-region"
+                    aria-expanded
+                    className="ml-auto shrink-0 text-[11px] normal-case tracking-normal text-slate-400 hover:text-white"
                     aria-label="Collapse output"
                   >
                     Hide ▾
                   </button>
                 </div>
-                <div ref={outputRef} className="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs leading-6">
+                <div
+                  ref={outputRef}
+                  id="ide-console-panel"
+                  role="tabpanel"
+                  aria-labelledby="ide-console-tab"
+                  className="min-h-0 flex-1 overflow-auto p-3 font-mono text-xs leading-6"
+                >
                   {tab === 'console' ? (
                     output.length ? (
                       output.map((line, index) => (
@@ -1757,12 +1904,17 @@ const IdeWorkspace = ({
                         </pre>
                       ))
                     ) : (
-                      <p className="text-slate-600">
-                        Press Run (Ctrl+Enter) to execute {active?.name}.
+                      <p className="text-slate-400">
+                        Press Run (Ctrl/Cmd+Enter) to execute {active?.name}.
                       </p>
                     )
                   ) : diagnostics.length ? (
-                    <div className="space-y-1.5">
+                    <div
+                      id="ide-problems-panel"
+                      role="tabpanel"
+                      aria-labelledby="ide-problems-tab"
+                      className="space-y-1.5"
+                    >
                       {diagnostics.map((item, index) => (
                         <button
                           key={`${item.line}-${index}`}
@@ -1818,7 +1970,7 @@ const IdeWorkspace = ({
         </div>
       </div>
 
-      <div className="flex flex-none items-center gap-3 border-t border-slate-800 bg-slate-950 px-3 py-1 text-[11px] text-slate-500">
+      <div className="flex flex-none items-center gap-3 border-t border-slate-800 bg-slate-950 px-3 py-1 text-[11px] text-slate-400">
         <span
           className={`min-w-0 truncate ${
             running ? 'text-amber-400' : diagnostics.length ? 'text-red-400' : 'text-emerald-400'
@@ -1837,7 +1989,11 @@ const IdeWorkspace = ({
         <span className="ml-auto hidden shrink-0 items-center gap-1.5 sm:flex">
           {scope === 'cloud' ? 'Cloud autosave' : 'Browser autosave'} · Reload blocked
         </span>
-        <span className="shrink-0 text-slate-600 sm:hidden">Exit IDE to reload</span>
+        <span className="shrink-0 text-slate-400 sm:hidden">Exit IDE to reload</span>
+      </div>
+
+      <div aria-live="polite" role="status" className="sr-only">
+        {liveText}
       </div>
 
       <NodeMenu
@@ -1930,7 +2086,7 @@ const IdeWorkspace = ({
       {notice && (
         <div className="pointer-events-none fixed inset-x-0 bottom-9 z-[140] flex justify-center px-3">
           <div
-            role="status"
+            role={notice.tone === 'error' ? 'alert' : 'status'}
             className={`pointer-events-auto flex w-full max-w-md items-start gap-2 rounded-xl border px-3 py-2 text-[11px] shadow-2xl ${
               notice.tone === 'error'
                 ? 'border-red-800 bg-red-950/95 text-red-200'

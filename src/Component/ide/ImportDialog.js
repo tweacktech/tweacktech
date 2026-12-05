@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FileArchive, FolderOpen, Loader2, Upload, X } from 'lucide-react';
 import {
   IDE_LIMITS,
@@ -25,8 +25,8 @@ const ImportDialog = ({ open, onClose, onImport }) => {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef(null);
   const folderInput = useRef(null);
-
-  if (!open) return null;
+  const panelRef = useRef(null);
+  const restoreRef = useRef(null);
 
   const reset = () => {
     setBusy(false);
@@ -39,6 +39,36 @@ const ImportDialog = ({ open, onClose, onImport }) => {
     reset();
     onClose();
   };
+
+  // Keep the latest close handler in a ref so the focus effect only runs when
+  // the dialog opens or closes, not on every keystroke.
+  const closeRef = useRef(close);
+  closeRef.current = close;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    restoreRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    const target = panel?.querySelector('button') || panel;
+    if (target && typeof target.focus === 'function') target.focus();
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const element = restoreRef.current;
+      if (element && document.contains(element) && typeof element.focus === 'function') {
+        element.focus();
+      }
+    };
+  }, [open]);
+
+  if (!open) return null;
 
   const finish = async (project, skipped = 0) => {
     await onImport(project);
@@ -111,8 +141,10 @@ const ImportDialog = ({ open, onClose, onImport }) => {
       className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm"
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
         onClick={(event) => event.stopPropagation()}
-        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
+        className="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl outline-none"
       >
         <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
           <div>
@@ -150,11 +182,11 @@ const ImportDialog = ({ open, onClose, onImport }) => {
                 : 'border-slate-700 bg-slate-950/40'
             }`}
           >
-            <Upload className={`h-8 w-8 ${dragging ? 'text-red-400' : 'text-slate-500'}`} />
+            <Upload className={`h-8 w-8 ${dragging ? 'text-red-400' : 'text-slate-400'}`} />
             <p className="mt-3 text-xs font-semibold text-white">
               Drop a ZIP, JSON file or text files here
             </p>
-            <p className="mt-1 max-w-sm text-[11px] leading-5 text-slate-500">
+            <p className="mt-1 max-w-sm text-[11px] leading-5 text-slate-400">
               Up to {formatBytes(IDE_LIMITS.importBytes)} and {IDE_LIMITS.importFiles}{' '}
               files. Dependencies, build output and binaries are skipped.
             </p>
@@ -163,7 +195,7 @@ const ImportDialog = ({ open, onClose, onImport }) => {
                 type="button"
                 onClick={() => fileInput.current?.click()}
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <FileArchive className="h-3.5 w-3.5" /> Choose ZIP or JSON
               </button>
@@ -171,7 +203,7 @@ const ImportDialog = ({ open, onClose, onImport }) => {
                 type="button"
                 onClick={() => folderInput.current?.click()}
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-[11px] font-semibold text-slate-200 hover:bg-slate-800 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <FolderOpen className="h-3.5 w-3.5" /> Choose folder
               </button>

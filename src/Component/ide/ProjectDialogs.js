@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Braces,
   Database,
@@ -23,13 +23,57 @@ const ICONS = {
 };
 
 const Modal = ({ title, description, onClose, children, width = 'max-w-2xl' }) => {
+  const panelRef = useRef(null);
+  const restoreRef = useRef(null);
+
   useEffect(() => {
+    restoreRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    // Move focus into the dialog, preferring the first field the dialog marks
+    // for autofocus so keyboard users never start outside the modal.
+    const target =
+      panel?.querySelector('[autofocus]') ||
+      panel?.querySelector('input, select, textarea') ||
+      panel?.querySelector('button') ||
+      panel;
+    if (target && typeof target.focus === 'function') target.focus();
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const element = restoreRef.current;
+      if (element && document.contains(element) && typeof element.focus === 'function') {
+        element.focus();
+      }
+    };
   }, [onClose]);
+
+  const trapTab = (event) => {
+    if (event.key !== 'Tab') return;
+    const panel = panelRef.current;
+    if (!panel) return;
+    const focusable = Array.from(
+      panel.querySelectorAll(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((element) => element.offsetParent !== null);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
 
   return (
     <div
@@ -40,8 +84,11 @@ const Modal = ({ title, description, onClose, children, width = 'max-w-2xl' }) =
       className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/80 p-3 backdrop-blur-sm"
     >
       <div
+        ref={panelRef}
+        tabIndex={-1}
+        onKeyDown={trapTab}
         onClick={(event) => event.stopPropagation()}
-        className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl`}
+        className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl outline-none`}
       >
         <div className="flex flex-none items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
           <div>
@@ -122,7 +169,7 @@ export const NewProjectDialog = ({
     >
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <div className="flex-none border-b border-slate-800 px-4 py-3">
-          <label htmlFor="project-name" className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+          <label htmlFor="project-name" className="text-[11px] font-bold uppercase tracking-widest text-slate-400">
             Project name
           </label>
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -187,7 +234,7 @@ export const NewProjectDialog = ({
                   <span className="min-w-0">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-xs font-bold text-white">{item.name}</span>
-                      <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-400">
+                      <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
                         {item.tag}
                       </span>
                     </span>
@@ -464,7 +511,7 @@ export const NewFileDialog = ({
               <section key={mode}>
                 <h3 className="mb-2 flex flex-wrap items-baseline gap-2 text-[11px] font-bold uppercase tracking-widest text-slate-400">
                   {label}
-                  <span className="text-[10px] font-normal normal-case tracking-normal text-slate-600">
+                  <span className="text-[11px] font-normal normal-case tracking-normal text-slate-400">
                     {hint}
                   </span>
                 </h3>

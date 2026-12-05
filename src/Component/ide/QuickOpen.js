@@ -79,6 +79,14 @@ const QuickOpen = ({ open, nodes, onSelect, onClose }) => {
           <Search className="h-4 w-4 shrink-0 text-slate-500" />
           <input
             ref={inputRef}
+            id="ide-quickopen-input"
+            role="combobox"
+            aria-expanded
+            aria-autocomplete="list"
+            aria-controls="ide-quickopen-list"
+            aria-activedescendant={
+              results[cursor] ? `ide-quickopen-option-${results[cursor].id}` : undefined
+            }
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -103,15 +111,23 @@ const QuickOpen = ({ open, nodes, onSelect, onClose }) => {
             className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-500"
             aria-label="Search files"
           />
-          <kbd className="hidden rounded border border-slate-700 px-1.5 py-0.5 text-[10px] text-slate-500 sm:block">
+          <kbd className="hidden rounded border border-slate-700 px-1.5 py-0.5 text-[11px] text-slate-400 sm:block">
             Esc
           </kbd>
         </div>
-        <div className="max-h-[50vh] overflow-auto p-1.5">
+        <div
+          id="ide-quickopen-list"
+          role="listbox"
+          aria-label="Matching files"
+          className="max-h-[50vh] overflow-auto p-1.5"
+        >
           {results.length ? (
             results.map((file, index) => (
               <button
                 key={file.id}
+                id={`ide-quickopen-option-${file.id}`}
+                role="option"
+                aria-selected={index === cursor}
                 type="button"
                 onMouseEnter={() => setCursor(index)}
                 onClick={() => choose(file)}
@@ -122,13 +138,13 @@ const QuickOpen = ({ open, nodes, onSelect, onClose }) => {
                 <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-semibold">{file.name}</span>
-                  <span className="block truncate text-[10px] text-slate-500">{file.path}</span>
+                  <span className="block truncate text-[11px] text-slate-400">{file.path}</span>
                 </span>
-                {index === cursor && <CornerDownLeft className="h-3 w-3 shrink-0 text-slate-500" />}
+                {index === cursor && <CornerDownLeft className="h-3 w-3 shrink-0 text-slate-400" />}
               </button>
             ))
           ) : (
-            <p className="px-3 py-6 text-center text-xs text-slate-500">
+            <p className="px-3 py-6 text-center text-xs text-slate-400">
               No file matches “{query}”.
             </p>
           )}

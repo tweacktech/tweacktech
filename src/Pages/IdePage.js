@@ -59,7 +59,10 @@ const IdePage = () => {
       </div>
 
       {guideOpen && (
-        <article className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white text-slate-800 dark:bg-slate-950 dark:text-slate-200">
+        <article
+          id="ide-guide-panel"
+          className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-white text-slate-800 dark:bg-slate-950 dark:text-slate-200"
+        >
           <div className="mx-auto min-h-0 w-full max-w-3xl px-5 py-12">
             <p className="text-xs font-bold uppercase tracking-widest text-red-600">TweackTech IDE</p>
             <p className="mt-3 text-lg leading-relaxed text-slate-600 dark:text-slate-300">{page.intro}</p>

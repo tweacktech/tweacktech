@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo, useRef } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -30,9 +30,13 @@ const codeLanguages = new Set([
   'yaml',
 ]);
 
-const FileIcon = ({ node }) =>
+const FileIcon = ({ node, open }) =>
   node.kind === 'folder' ? (
-    <Folder className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+    open ? (
+      <FolderOpen className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+    ) : (
+      <Folder className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+    )
   ) : codeLanguages.has(node.language) ? (
     <FileCode2 className="h-3.5 w-3.5 shrink-0 text-sky-400" />
   ) : (
@@ -53,13 +57,74 @@ const FileTree = ({
   onCancelRename,
   onRootDrop,
 }) => {
+  const rowRefs = useRef({});
+
+  // Depth-first order of the rows that are actually rendered, used for
+  // Home/End/Arrow navigation when a row has focus.
+  const orderedIds = useMemo(() => {
+    const ids = [];
+    const walk = (parentId) => {
+      childrenOf(nodes, parentId).forEach((node) => {
+        ids.push(node.id);
+        if (node.kind === 'folder' && expanded.has(node.id)) walk(node.id);
+      });
+    };
+    walk(null);
+    return ids;
+  }, [nodes, expanded]);
+
+  const focusRow = (id) => {
+    const element = rowRefs.current[id];
+    if (element && typeof element.focus === 'function') element.focus();
+  };
+
+  const onTreeKeyDown = (event) => {
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+    if (!orderedIds.length) return;
+    const currentIndex = orderedIds.findIndex(
+      (id) => rowRefs.current[id] === document.activeElement,
+    );
+    if (currentIndex === -1) return;
+    event.preventDefault();
+    if (event.key === 'Home') {
+      focusRow(orderedIds[0]);
+    } else if (event.key === 'End') {
+      focusRow(orderedIds[orderedIds.length - 1]);
+    } else if (event.key === 'ArrowDown') {
+      focusRow(orderedIds[Math.min(orderedIds.length - 1, currentIndex + 1)]);
+    } else {
+      focusRow(orderedIds[Math.max(0, currentIndex - 1)]);
+    }
+  };
+
+  const dropZoneProps = (targetId) => ({
+    onDragOver: (event) => {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+    },
+    onDrop: (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      const dragged = event.dataTransfer.getData('text/tweack-node');
+      if (!dragged) return;
+      if (targetId === null) {
+        onRootDrop(dragged);
+      } else if (dragged !== targetId) {
+        onDropNode(dragged, targetId);
+      }
+    },
+  });
+
   const renderRows = (parentId = null, depth = 0) =>
     childrenOf(nodes, parentId).map((node) => {
       const isFolder = node.kind === 'folder';
       const open = isFolder && expanded.has(node.id);
       const active = node.id === activeId;
+      const listId = `ide-tree-list-${node.id}`;
+      const renaming = renamingId === node.id;
+
       return (
-        <div key={node.id}>
+        <li key={node.id}>
           <div
             draggable={!renamingId}
             onDragStart={(event) => {
@@ -89,87 +154,68 @@ const FileTree = ({
             }`}
             style={{ paddingLeft: 6 + depth * 12 }}
           >
-            {isFolder ? (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => onToggle(node.id)}
-                onDoubleClick={() => onRenameRequest(node)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    onToggle(node.id);
-                  }
-                }}
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 py-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-red-500"
-                aria-expanded={open}
-                title={open ? 'Collapse folder' : 'Expand folder'}
-              >
-                {open ? (
-                  <ChevronDown className="h-3 w-3 shrink-0 text-slate-500" />
-                ) : (
-                  <ChevronRight className="h-3 w-3 shrink-0 text-slate-500" />
-                )}
-                {open ? (
-                  <FolderOpen className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                ) : (
-                  <Folder className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                )}
-                {renamingId === node.id ? (
-                  <input
-                    autoFocus
-                    defaultValue={node.name}
-                    onFocus={(event) => event.target.select()}
-                    onClick={(event) => event.stopPropagation()}
-                    onBlur={(event) => {
-                      const name = event.target.value.trim();
-                      if (name) onRename(node.id, name);
-                      else onCancelRename();
-                    }}
-                    onKeyDown={(event) => {
-                      event.stopPropagation();
-                      if (event.key === 'Enter') event.target.blur();
-                      if (event.key === 'Escape') onCancelRename();
-                    }}
-                    className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-950 px-1 text-xs text-white outline-none"
-                    aria-label="Folder name"
-                  />
-                ) : (
-                  <span className="truncate font-medium">{node.name}</span>
-                )}
+            {renaming ? (
+              <div className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5">
+                <span className="w-3 shrink-0" aria-hidden="true" />
+                <input
+                  autoFocus
+                  defaultValue={node.name}
+                  onFocus={(event) => event.target.select()}
+                  onClick={(event) => event.stopPropagation()}
+                  onBlur={(event) => {
+                    const name = event.target.value.trim();
+                    if (name) onRename(node.id, name);
+                    else onCancelRename();
+                  }}
+                  onKeyDown={(event) => {
+                    event.stopPropagation();
+                    if (event.key === 'Enter') event.target.blur();
+                    if (event.key === 'Escape') onCancelRename();
+                  }}
+                  className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-950 px-1 text-xs text-white outline-none focus-visible:border-red-500"
+                  aria-label={isFolder ? 'Folder name' : 'File name'}
+                />
               </div>
             ) : (
               <button
                 type="button"
-                onClick={() => onOpen(node.id)}
+                ref={(element) => {
+                  if (element) rowRefs.current[node.id] = element;
+                  else delete rowRefs.current[node.id];
+                }}
+                onClick={() => (isFolder ? onToggle(node.id) : onOpen(node.id))}
                 onDoubleClick={() => onRenameRequest(node)}
-                className="flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left"
-                title={node.name}
+                onKeyDown={(event) => {
+                  if (!isFolder) return;
+                  if (event.key === 'ArrowRight' && !open) {
+                    event.preventDefault();
+                    onToggle(node.id);
+                  } else if (event.key === 'ArrowLeft' && open) {
+                    event.preventDefault();
+                    onToggle(node.id);
+                  }
+                }}
+                className={`flex min-w-0 flex-1 items-center gap-1.5 py-1.5 text-left outline-none focus-visible:ring-1 focus-visible:ring-red-500 ${
+                  active ? 'font-semibold' : ''
+                }`}
+                title={isFolder ? (open ? 'Collapse folder' : 'Expand folder') : node.name}
+                aria-expanded={isFolder ? open : undefined}
+                aria-controls={isFolder && open ? listId : undefined}
+                aria-current={!isFolder && active ? 'true' : undefined}
               >
-                <span className="w-3 shrink-0" />
-                <FileIcon node={node} />
-                {renamingId === node.id ? (
-                  <input
-                    autoFocus
-                    defaultValue={node.name}
-                    onFocus={(event) => event.target.select()}
-                    onClick={(event) => event.stopPropagation()}
-                    onBlur={(event) => {
-                      const name = event.target.value.trim();
-                      if (name) onRename(node.id, name);
-                      else onCancelRename();
-                    }}
-                    onKeyDown={(event) => {
-                      event.stopPropagation();
-                      if (event.key === 'Enter') event.target.blur();
-                      if (event.key === 'Escape') onCancelRename();
-                    }}
-                    className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-950 px-1 text-xs text-white outline-none"
-                    aria-label="File name"
-                  />
+                {isFolder ? (
+                  open ? (
+                    <ChevronDown className="h-3 w-3 shrink-0 text-slate-400" />
+                  ) : (
+                    <ChevronRight className="h-3 w-3 shrink-0 text-slate-400" />
+                  )
                 ) : (
-                  <span className="truncate">{node.name}</span>
+                  <span className="w-3 shrink-0" aria-hidden="true" />
                 )}
+                <FileIcon node={node} open={open} />
+                <span className={`truncate ${isFolder ? 'font-medium' : ''}`}>
+                  {node.name}
+                </span>
               </button>
             )}
             <button
@@ -183,45 +229,46 @@ const FileTree = ({
                   true,
                 );
               }}
-              className="shrink-0 rounded p-0.5 text-slate-500 opacity-0 transition hover:bg-slate-700 hover:text-white group-hover:opacity-100 focus:opacity-100"
+              className="shrink-0 rounded p-0.5 text-slate-400 transition hover:bg-slate-700 hover:text-white focus-visible:ring-1 focus-visible:ring-red-500"
               aria-label={`Actions for ${node.name}`}
+              aria-haspopup="menu"
             >
               <MoreHorizontal className="h-3.5 w-3.5" />
             </button>
           </div>
           {isFolder && open && (
-            <div>
+            <ul id={listId} className="min-w-0" {...dropZoneProps(node.id)}>
               {childrenOf(nodes, node.id).length ? (
                 renderRows(node.id, depth + 1)
               ) : (
-                <p
-                  className="py-1 pr-2 text-[11px] italic text-slate-600"
-                  style={{ paddingLeft: 24 + depth * 12 }}
-                >
-                  Empty folder
-                </p>
+                <li>
+                  <p
+                    className="py-1 pr-2 text-[11px] italic text-slate-400"
+                    style={{ paddingLeft: 24 + depth * 12 }}
+                  >
+                    Empty folder
+                  </p>
+                </li>
               )}
-            </div>
+            </ul>
           )}
-        </div>
+        </li>
       );
     });
 
   return (
     <div
-      role="tree"
+      role="group"
       aria-label="Project files"
       className="min-h-full"
+      onKeyDown={onTreeKeyDown}
       onDragOver={(event) => event.preventDefault()}
-      onDrop={(event) => {
-        if (event.target !== event.currentTarget) return;
-        const dragged = event.dataTransfer.getData('text/tweack-node');
-        if (dragged) onRootDrop(dragged);
-      }}
     >
-      {renderRows()}
+      <ul className="min-w-0" {...dropZoneProps(null)}>
+        {renderRows()}
+      </ul>
       {!nodes.length && (
-        <p className="px-3 py-4 text-xs text-slate-500">
+        <p className="px-3 py-4 text-xs text-slate-400">
           No files yet. Create a file to get started.
         </p>
       )}

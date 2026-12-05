@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Check,
   Cloud,
@@ -51,7 +51,32 @@ const ProjectMenu = ({
   onSignIn,
   onImportLocal,
   onRetrySync,
-}) => (
+}) => {
+  const panelRef = useRef(null);
+  const restoreRef = useRef(null);
+
+  useEffect(() => {
+    restoreRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const panel = panelRef.current;
+    if (panel) panel.focus();
+    const onKey = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      const element = restoreRef.current;
+      if (element && document.contains(element) && typeof element.focus === 'function') {
+        element.focus();
+      }
+    };
+  }, [onClose]);
+
+  return (
   <>
     <div
       className="fixed inset-0 z-[90] bg-slate-950/50 sm:bg-transparent"
@@ -59,9 +84,13 @@ const ProjectMenu = ({
       aria-hidden="true"
     />
     <div
+      ref={panelRef}
+      id="ide-project-menu"
       role="dialog"
+      aria-modal="true"
       aria-label="Projects"
-      className="fixed inset-x-3 top-14 z-[100] max-h-[80vh] overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem]"
+      tabIndex={-1}
+      className="fixed inset-x-3 top-14 z-[100] max-h-[80vh] overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem]"
     >
       <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
         <div>
@@ -88,6 +117,7 @@ const ProjectMenu = ({
             <button
               key={project.id}
               type="button"
+              aria-current={project.id === activeId ? 'true' : undefined}
               onClick={() => {
                 onOpen(project.id);
                 onClose();
@@ -98,7 +128,7 @@ const ProjectMenu = ({
                   : 'text-slate-300 hover:bg-slate-800'
               }`}
             >
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-800 text-[10px] font-bold text-amber-400">
+              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-slate-800 text-[11px] font-bold text-amber-400">
                 {project.name.slice(0, 1).toUpperCase()}
               </span>
               <span className="min-w-0 flex-1">
@@ -106,7 +136,7 @@ const ProjectMenu = ({
                   <span className="truncate text-xs font-semibold">{project.name}</span>
                   {project.id === activeId && <Check className="h-3 w-3 shrink-0 text-red-400" />}
                 </span>
-                <span className="mt-0.5 block truncate text-[10px] text-slate-500">
+                <span className="mt-0.5 block truncate text-[11px] text-slate-400">
                   {project.fileCount || 0} files · {formatBytes(project.byteSize)} ·{' '}
                   {relativeTime(project.updatedAt)}
                 </span>
@@ -148,7 +178,7 @@ const ProjectMenu = ({
             onClose();
           }}
           disabled={!activeProject}
-          className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:text-slate-500"
         >
           <Pencil className="h-3.5 w-3.5" /> Rename
         </button>
@@ -159,7 +189,7 @@ const ProjectMenu = ({
             onClose();
           }}
           disabled={!activeProject}
-          className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:text-slate-500"
         >
           <Copy className="h-3.5 w-3.5" /> Duplicate
         </button>
@@ -170,7 +200,7 @@ const ProjectMenu = ({
             onClose();
           }}
           disabled={!activeProject}
-          className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:text-slate-500"
         >
           <FileArchive className="h-3.5 w-3.5" /> Download .zip
         </button>
@@ -181,7 +211,7 @@ const ProjectMenu = ({
             onClose();
           }}
           disabled={!activeProject}
-          className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+          className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800 disabled:cursor-not-allowed disabled:text-slate-500"
         >
           <Download className="h-3.5 w-3.5" /> Export JSON
         </button>
@@ -192,7 +222,7 @@ const ProjectMenu = ({
             onClose();
           }}
           disabled={!activeProject}
-          className="col-span-2 flex items-center gap-2 rounded-lg border border-red-900/60 px-2.5 py-2 text-xs text-red-300 hover:bg-red-950/40 disabled:opacity-40"
+          className="col-span-2 flex items-center gap-2 rounded-lg border border-red-900/60 px-2.5 py-2 text-xs text-red-300 hover:bg-red-950/40 disabled:cursor-not-allowed disabled:text-slate-500"
         >
           <Trash2 className="h-3.5 w-3.5" /> Delete this project
         </button>
@@ -251,6 +281,7 @@ const ProjectMenu = ({
       </div>
     </div>
   </>
-);
+  );
+};
 
 export default ProjectMenu;
