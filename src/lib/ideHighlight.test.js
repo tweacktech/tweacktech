@@ -1,4 +1,4 @@
-import { highlightLines, tokenizeLine, tokenColor } from './ideHighlight';
+import { highlightLines, highlightSegments, tokenizeLine, tokenColor } from './ideHighlight';
 
 describe('IDE syntax highlighting', () => {
   it('tokenizes JavaScript keywords, strings and comments', () => {
@@ -68,5 +68,21 @@ describe('IDE syntax highlighting', () => {
     expect(lines).toHaveLength(2);
     expect(lines[0][0]).toMatchObject({ type: 'keyword', text: 'const' });
     expect(lines[1][0]).toMatchObject({ type: 'keyword', text: 'const' });
+  });
+
+  it('keeps punctuation, spaces and operators in the rendered segments', () => {
+    const source = "const courses = ['Go', 'React'];\ncourses.forEach((name, i) => {";
+    const lines = highlightSegments(source, 'javascript');
+    const rebuilt = lines
+      .map((segments) => segments.map((segment) => segment.text).join(''))
+      .join('\n');
+    expect(rebuilt).toBe(source);
+    expect(lines[0].some((segment) => segment.type === 'plain' && segment.text.includes('='))).toBe(true);
+  });
+
+  it('does not treat CSS ids or custom properties as comments', () => {
+    const tokens = tokenizeLine('--brand: #ff0044; color: var(--brand);', 'css');
+    expect(tokens.some((token) => token.type === 'comment')).toBe(false);
+    expect(tokens.find((token) => token.text === '#ff0044')?.type).toBe('number');
   });
 });

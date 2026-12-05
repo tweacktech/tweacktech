@@ -22,15 +22,15 @@ export const PROJECT_FORMAT = 'tweack-ide-project';
 export const PROJECT_VERSION = 1;
 
 export const IDE_LIMITS = {
-  projects: 40,
+  projects: 5,
   localProjects: 12,
-  nodes: 250,
-  files: 200,
-  depth: 8,
-  fileBytes: 300_000,
-  projectBytes: 1_600_000,
-  importBytes: 2_000_000,
-  importFiles: 150,
+  nodes: 400,
+  files: 300,
+  depth: 10,
+  fileBytes: 1_000_000,
+  projectBytes: 20_000_000,
+  importBytes: 20_000_000,
+  importFiles: 400,
   nameLength: 80,
 };
 

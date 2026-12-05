@@ -89,6 +89,7 @@ const KEYWORDS = {
 };
 
 const TOKEN_COLORS = {
+  plain: '#d4d4d4',
   comment: '#6a9955',
   string: '#ce9178',
   number: '#b5cea8',
@@ -103,6 +104,49 @@ const TOKEN_COLORS = {
 const SCAN_RE =
   /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*|--[^\n]*)|(`(?:[^`\\]|\\.)*`|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(\b0x[0-9a-fA-F_]+\b|\b\d+(?:\.\d+)?\b)|([A-Za-z_$][A-Za-z0-9_$]*)/g;
 
+// A comment marker is only a comment when the language says so. Without this,
+// CSS `#fff`, JavaScript `#private` and CSS `--brand` would swallow the rest of
+// the line and hide code.
+const LINE_COMMENT = {
+  javascript: /^(\/\/|#)/,
+  typescript: /^(\/\/|#)/,
+  java: /^\/\//,
+  csharp: /^\/\//,
+  c: /^\/\//,
+  cpp: /^\/\//,
+  go: /^\/\//,
+  rust: /^\/\//,
+  php: /^(\/\/|#)/,
+  python: /^#/,
+  ruby: /^#/,
+  bash: /^#/,
+  yaml: /^#/,
+  sql: /^--/,
+};
+
+const BLOCK_COMMENT_LANGUAGES = new Set([
+  'javascript',
+  'typescript',
+  'java',
+  'csharp',
+  'c',
+  'cpp',
+  'go',
+  'rust',
+  'php',
+  'css',
+  'sql',
+  'json',
+]);
+
+const allowsBlockComment = (language) => BLOCK_COMMENT_LANGUAGES.has(language);
+
+const allowsComment = (language, raw) => {
+  if (raw.startsWith('/*')) return allowsBlockComment(language);
+  const pattern = LINE_COMMENT[language];
+  return pattern ? pattern.test(raw) : false;
+};
+
 const TAG_RE = /(<!DOCTYPE[^>]*>|<\/?[A-Za-z][A-Za-z0-9-]*[^>]*>)/g;
 
 const keywordSetFor = (language) => KEYWORDS[language] || KEYWORDS.javascript;
@@ -114,26 +158,39 @@ const withOffset = (tokens, offset) =>
     end: token.end + offset,
   }));
 
-const tokenizeWithScan = (text, language, tokens, isJson, isCss, isMarkdown) => {
+const tokenizeWithScan = (text, language, tokens, isJson, isCss, isMarkdown, baseOffset = 0) => {
   SCAN_RE.lastIndex = 0;
   let m;
   while ((m = SCAN_RE.exec(text)) !== null) {
-    const start = m.index;
+    const start = baseOffset + m.index;
     const end = start + m[0].length;
     if (isMarkdown && /^#{1,6}\s/.test(m[0])) {
       tokens.push({ start, end, type: 'heading', text: m[0] });
       continue;
     }
     if (m[1]) {
+      if (!allowsComment(language, m[0])) {
+        // Not a comment in this language (for example a CSS hex colour), so
+        // colour it as a number when it looks like one and otherwise resume
+        // scanning after the marker so later words are still highlighted.
+        if (isCss && /^#[0-9a-fA-F]{3,8}\b/.test(m[0])) {
+          const hex = m[0].match(/^#[0-9a-fA-F]{3,8}\b/)[0];
+          tokens.push({ start, end: start + hex.length, type: 'number', text: hex });
+          SCAN_RE.lastIndex = m.index + hex.length;
+        } else {
+          SCAN_RE.lastIndex = m.index + 1;
+        }
+        continue;
+      }
       tokens.push({ start, end, type: 'comment', text: m[0] });
     } else if (m[2]) {
-      const isKey = isJson && /^\s*:/.test(text.slice(end));
+      const isKey = isJson && /^\s*:/.test(text.slice(m.index + m[0].length));
       tokens.push({ start, end, type: isKey ? 'property' : 'string', text: m[0] });
     } else if (m[3]) {
       tokens.push({ start, end, type: 'number', text: m[0] });
     } else {
       const word = m[4];
-      const isKey = isCss && /^\s*:/.test(text.slice(start + word.length));
+      const isKey = isCss && /^\s*:/.test(text.slice(m.index + word.length));
       tokens.push({
         start,
         end: start + word.length,
@@ -147,8 +204,7 @@ const tokenizeWithScan = (text, language, tokens, isJson, isCss, isMarkdown) => 
 /**
  * Split one source line into ordered tokens.
  * Returns [{ start, end, type, text }] with offsets relative to the line.
- */
-export const tokenizeLine = (line, language = 'javascript') => {
+ */export const tokenizeLine = (line, language = 'javascript') => {
   const tokens = [];
   const text = String(line || '');
   const isMarkdown = language === 'markdown';
@@ -167,13 +223,21 @@ export const tokenizeLine = (line, language = 'javascript') => {
     let cursor = 0;
     for (const token of found) {
       if (token.start > cursor) {
-        tokenizeWithScan(text.slice(cursor, token.start), language, tokens, isJson, isCss, isMarkdown);
+        tokenizeWithScan(
+          text.slice(cursor, token.start),
+          language,
+          tokens,
+          isJson,
+          isCss,
+          isMarkdown,
+          cursor,
+        );
       }
       tokens.push(token);
       cursor = token.end;
     }
     if (cursor < text.length) {
-      tokenizeWithScan(text.slice(cursor), language, tokens, isJson, isCss, isMarkdown);
+      tokenizeWithScan(text.slice(cursor), language, tokens, isJson, isCss, isMarkdown, cursor);
     }
     return tokens;
   }
@@ -181,6 +245,52 @@ export const tokenizeLine = (line, language = 'javascript') => {
   tokenizeWithScan(text, language, tokens, isJson, isCss, isMarkdown);
   return tokens;
 };
+
+/**
+ * Fill the gaps between tokens with plain segments so the highlighted overlay
+ * reproduces the source exactly. Browsers only see what the overlay renders
+ * (the textarea text is transparent), so dropping punctuation or whitespace
+ * would visually delete code.
+ */
+export const segmentsFromTokens = (line, tokens) => {
+  const text = String(line || '');
+  const segments = [];
+  let cursor = 0;
+  tokens.forEach((token) => {
+    if (token.start > cursor) {
+      segments.push({
+        start: cursor,
+        end: token.start,
+        type: 'plain',
+        text: text.slice(cursor, token.start),
+      });
+    }
+    if (token.end > token.start) {
+      segments.push({
+        start: Math.max(cursor, token.start),
+        end: token.end,
+        type: token.type,
+        text: text.slice(token.start, token.end) || token.text,
+      });
+    }
+    cursor = Math.max(cursor, token.end);
+  });
+  if (cursor < text.length) {
+    segments.push({
+      start: cursor,
+      end: text.length,
+      type: 'plain',
+      text: text.slice(cursor),
+    });
+  }
+  return segments;
+};
+
+/** Per-line, gap-free segments ready to render in the overlay. */
+export const highlightSegments = (code, language = 'javascript') =>
+  String(code || '')
+    .split('\n')
+    .map((line) => segmentsFromTokens(line, tokenizeLine(line, language)));
 
 /**
  * Tokenize a whole source string into per-line token lists.
@@ -201,5 +311,5 @@ export const highlightLines = (code, language = 'javascript') => {
 export const tokenColor = (type) => TOKEN_COLORS[type] || TOKEN_COLORS.identifier;
 
 export const IDE_HIGHLIGHT = { KEYWORDS, TOKEN_COLORS, tokenColor };
-export const highlight = { tokenizeLine, highlightLines, tokenColor, IDE_HIGHLIGHT };
+export const highlight = { tokenizeLine, highlightLines, highlightSegments, tokenColor, IDE_HIGHLIGHT };
 export default highlight;

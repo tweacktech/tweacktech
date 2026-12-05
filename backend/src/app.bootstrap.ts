@@ -39,8 +39,8 @@ export async function configureApp(app: NestExpressApplication) {
   const verifyRaw = (req: any, _res: any, buffer: Buffer) => {
     req.rawBody = buffer;
   };
-  app.use(express.json({ limit: '20mb', verify: verifyRaw }));
-  app.use(express.urlencoded({ extended: true, limit: '20mb', verify: verifyRaw }));
+  app.use(express.json({ limit: '32mb', verify: verifyRaw }));
+  app.use(express.urlencoded({ extended: true, limit: '32mb', verify: verifyRaw }));
 
   // Compress JSON and static assets (threshold keeps tiny responses as-is).
   app.use(compression({ threshold: 1024 }));

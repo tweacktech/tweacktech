@@ -1,14 +1,28 @@
 import { BadRequestException } from '@nestjs/common';
 
 export const IDE_LIMITS = {
-  projects: 40,
-  nodes: 250,
-  files: 200,
-  depth: 8,
-  fileBytes: 300_000,
-  projectBytes: 1_600_000,
+  projects: 5,
+  projectsWhenLarge: 3,
+  projectsWhenHuge: 2,
+  quotaBytes: 1_000_000_000,
+  nodes: 400,
+  files: 300,
+  depth: 10,
+  fileBytes: 1_000_000,
+  projectBytes: 20_000_000,
   nameLength: 80,
   templateLength: 32,
+};
+
+/**
+ * Registered learners keep up to five projects (1 GB in total). Large
+ * accounts are capped lower so one huge project cannot crowd out several
+ * small ones and so the database JSON column stays workable.
+ */
+export const projectLimitFor = (totalBytes: number) => {
+  if (totalBytes >= IDE_LIMITS.quotaBytes * 0.75) return IDE_LIMITS.projectsWhenHuge;
+  if (totalBytes >= IDE_LIMITS.quotaBytes * 0.5) return IDE_LIMITS.projectsWhenLarge;
+  return IDE_LIMITS.projects;
 };
 
 export type IdeNodeKind = 'file' | 'folder';

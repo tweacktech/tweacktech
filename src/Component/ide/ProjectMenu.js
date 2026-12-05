@@ -39,6 +39,8 @@ const ProjectMenu = ({
   saveState,
   localCount,
   projectLimit,
+  usedBytes = 0,
+  quotaBytes = 0,
   onClose,
   onOpen,
   onCreate,
@@ -90,7 +92,7 @@ const ProjectMenu = ({
       aria-modal="true"
       aria-label="Projects"
       tabIndex={-1}
-      className="fixed inset-x-3 top-14 z-[100] max-h-[80vh] overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl outline-none sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[24rem]"
+      className="fixed inset-x-3 top-14 z-[100] flex max-h-[calc(100dvh-4.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl outline-none sm:absolute sm:inset-x-auto sm:top-full sm:left-0 sm:mt-2 sm:w-[24rem] sm:max-w-[calc(100vw-1rem)]"
     >
       <div className="flex items-start justify-between gap-3 border-b border-slate-800 px-4 py-3">
         <div>
@@ -98,7 +100,9 @@ const ProjectMenu = ({
           <p className="mt-0.5 text-[11px] text-slate-400">
             {guest
               ? `${projects.length} saved in this browser`
-              : `${projects.length} of ${projectLimit} cloud projects`}
+              : `${projects.length} of ${projectLimit} cloud projects${
+                  quotaBytes ? ` · ${formatBytes(usedBytes)} of ${formatBytes(quotaBytes)}` : ''
+                }`}
           </p>
         </div>
         <button
@@ -111,7 +115,7 @@ const ProjectMenu = ({
         </button>
       </div>
 
-      <div className="max-h-[42vh] overflow-auto p-2">
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {projects.length ? (
           projects.map((project) => (
             <button
@@ -150,7 +154,7 @@ const ProjectMenu = ({
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 border-t border-slate-800 p-2">
+      <div className="grid flex-none grid-cols-2 gap-1.5 border-t border-slate-800 p-2">
         <button
           type="button"
           onClick={() => {
@@ -169,7 +173,7 @@ const ProjectMenu = ({
           }}
           className="flex items-center gap-2 rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-800"
         >
-          <Upload className="h-3.5 w-3.5" /> Import
+          <Upload className="h-3.5 w-3.5" /> Import / clone
         </button>
         <button
           type="button"
@@ -228,7 +232,7 @@ const ProjectMenu = ({
         </button>
       </div>
 
-      <div className="border-t border-slate-800 px-3 py-2.5">
+      <div className="flex-none border-t border-slate-800 px-3 py-2.5">
         {guest ? (
           <div className="rounded-xl border border-red-900/50 bg-red-950/20 p-2.5">
             <p className="text-[11px] font-semibold text-white">

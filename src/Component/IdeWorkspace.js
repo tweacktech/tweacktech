@@ -22,7 +22,7 @@ import {
 import { useAuth } from '../AuthContext';
 import { LANGUAGES, getLanguage, renameExtension } from '../lib/ideLanguages';
 import { runFile } from '../lib/ideRunner';
-import { highlightLines, tokenColor } from '../lib/ideHighlight';
+import { highlightSegments, tokenColor } from '../lib/ideHighlight';
 import {
   IDE_LIMITS,
   addFile,
@@ -34,6 +34,7 @@ import {
   downloadProjectJson,
   downloadProjectZip,
   duplicateNode,
+  formatBytes,
   loadLocalProjects,
   moveNode,
   nextFileInFolder,
@@ -215,6 +216,12 @@ const IdeWorkspace = ({
     scope === 'cloud'
       ? Number(scopeCloudLimits.projects) || IDE_LIMITS.projects
       : IDE_LIMITS.localProjects;
+  const cloudUsedBytes =
+    scope === 'cloud' ? Number(scopeCloudLimits.usedBytes) || 0 : 0;
+  const cloudQuotaBytes =
+    scope === 'cloud'
+      ? Number(scopeCloudLimits.quotaBytes) || 1_000_000_000
+      : 0;
 
   /* ---------------------------------------------------------------------- */
   /* Loading projects                                                        */
@@ -463,12 +470,30 @@ const IdeWorkspace = ({
 
       setSaveState('saving');
       try {
+        const previousBytes =
+          projectsRef.current.find((item) => item.id === snapshot.id)?.byteSize || 0;
         const saved = await updateCloudProject(api, snapshot.id, snapshot);
         savedProjectRef.current = snapshot;
         setSyncError('');
         setProjects((prev) =>
           prev.map((item) => (item.id === saved.id ? projectSummary(saved) : item)),
         );
+        setCloudLimits((prev) => {
+          if (!prev || prev.quotaBytes === undefined) return prev;
+          const quota = Number(prev.quotaBytes) || 1_000_000_000;
+          const usedBytes = Math.max(
+            0,
+            (Number(prev.usedBytes) || 0) - previousBytes,
+          ) + (Number(saved.byteSize) || 0);
+          const projects =
+            usedBytes >= quota * 0.75 ? 2 : usedBytes >= quota * 0.5 ? 3 : 5;
+          return {
+            ...prev,
+            usedBytes,
+            remainingBytes: Math.max(0, quota - usedBytes),
+            projects,
+          };
+        });
         if (projectRef.current === snapshot) setSaveState('saved');
         return true;
       } catch (error) {
@@ -1342,7 +1367,7 @@ const IdeWorkspace = ({
   );
 
   const highlightedLines = useMemo(
-    () => highlightLines(active?.code || '', active?.language || 'javascript'),
+    () => highlightSegments(active?.code || '', active?.language || 'javascript'),
     [active?.code, active?.language],
   );
 
@@ -1490,7 +1515,10 @@ const IdeWorkspace = ({
           {scope === 'cloud' ? 'Synced to your account' : 'Saved in this browser'}
         </p>
         <p className="mt-1">
-          {fileCount} files · {scope === 'cloud' ? `max ${projectLimit} projects` : `${projects.length}/${IDE_LIMITS.localProjects} projects`}
+          {fileCount} files ·{' '}
+          {scope === 'cloud'
+            ? `max ${projectLimit} projects · ${formatBytes(cloudUsedBytes)} of ${formatBytes(cloudQuotaBytes)}`
+            : `${projects.length}/${IDE_LIMITS.localProjects} projects`}
         </p>
       </div>
     </>
@@ -1534,6 +1562,8 @@ const IdeWorkspace = ({
               saveState={saveState}
               localCount={localPending}
               projectLimit={projectLimit}
+              usedBytes={cloudUsedBytes}
+              quotaBytes={cloudQuotaBytes}
               onClose={() => setProjectMenuOpen(false)}
               onOpen={openProject}
               onCreate={() => setNewProjectOpen(true)}
@@ -2043,6 +2073,8 @@ const IdeWorkspace = ({
         open={importOpen}
         onClose={() => setImportOpen(false)}
         onImport={importProject}
+        api={api}
+        canClone={Boolean(user) && scope === 'cloud'}
       />
 
       <NewFileDialog

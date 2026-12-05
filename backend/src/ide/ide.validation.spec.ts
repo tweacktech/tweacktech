@@ -1,5 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
-import { IDE_LIMITS, validateNodes, validateProjectName } from './ide.validation';
+import {
+  IDE_LIMITS,
+  projectLimitFor,
+  validateNodes,
+  validateProjectName,
+} from './ide.validation';
 
 const file = (overrides: Record<string, unknown> = {}) => ({
   id: 'file-1',
@@ -87,5 +92,11 @@ describe('IDE project validation', () => {
     expect(() => validateNodes([file(), file({ name: 'other.js' })])).toThrow(
       /same id/,
     );
+  });
+
+  it('lowers the project count as storage fills up', () => {
+    expect(projectLimitFor(0)).toBe(5);
+    expect(projectLimitFor(IDE_LIMITS.quotaBytes * 0.5)).toBe(3);
+    expect(projectLimitFor(IDE_LIMITS.quotaBytes * 0.75)).toBe(2);
   });
 });
