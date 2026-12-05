@@ -13,6 +13,8 @@ import {
   HardDrive,
   HelpCircle,
   Loader2,
+  Maximize2,
+  Minimize2,
   PanelLeft,
   Play,
   Search,
@@ -189,6 +191,10 @@ const IdeWorkspace = ({
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newFolderParent, setNewFolderParent] = useState(null);
   const [confirm, setConfirm] = useState(null);
+
+  const rootRef = useRef(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenSupported, setFullscreenSupported] = useState(false);
 
   const editorRef = useRef(null);
   const highlightedPreRef = useRef(null);
@@ -583,6 +589,55 @@ const IdeWorkspace = ({
     if (isMobileViewport) setSidebarOpen((open) => !open);
     else setExplorerOpen((open) => !open);
   }, [isMobileViewport]);
+
+  // Fullscreen. Mobile Safari on iPhone has no element fullscreen, so the
+  // control only appears where the browser can actually honour it. The state is
+  // driven by the fullscreenchange event so the button stays correct when the
+  // reader leaves fullscreen with Escape or F11.
+  const activeProjectId = project && project.id;
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const canRequest =
+      typeof root.requestFullscreen === 'function' ||
+      typeof root.webkitRequestFullscreen === 'function';
+    const enabled =
+      document.fullscreenEnabled === true || document.webkitFullscreenEnabled === true;
+    setFullscreenSupported(canRequest && enabled);
+
+    const sync = () => {
+      setFullscreen(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
+    };
+    sync();
+    document.addEventListener('fullscreenchange', sync);
+    document.addEventListener('webkitfullscreenchange', sync);
+    return () => {
+      document.removeEventListener('fullscreenchange', sync);
+      document.removeEventListener('webkitfullscreenchange', sync);
+    };
+    // The workspace only mounts once a project has loaded, so this has to run
+    // again when the first project arrives.
+  }, [activeProjectId]);
+
+  const toggleFullscreen = useCallback(async () => {
+    const root = rootRef.current;
+    if (!root) return;
+    const active = document.fullscreenElement || document.webkitFullscreenElement;
+    try {
+      if (active) {
+        if (typeof document.exitFullscreen === 'function') await document.exitFullscreen();
+        else if (typeof document.webkitExitFullscreen === 'function') document.webkitExitFullscreen();
+        return;
+      }
+      if (typeof root.requestFullscreen === 'function') await root.requestFullscreen();
+      else if (typeof root.webkitRequestFullscreen === 'function') root.webkitRequestFullscreen();
+    } catch {
+      setNotice({
+        tone: 'error',
+        text: 'Fullscreen was blocked by the browser. Press F11 (or fn+F) instead.',
+      });
+    }
+  }, []);
 
   // Escape closes the top-most open IDE surface. Overlay state lives in the
   // component, so each value is read directly; the handler re-registers when
@@ -1529,7 +1584,10 @@ const IdeWorkspace = ({
     .filter(Boolean);
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-950 text-slate-100">
+    <div
+      ref={rootRef}
+      className="flex h-full min-h-0 flex-col overflow-hidden bg-slate-950 text-slate-100"
+    >
       <header className="flex flex-none items-center gap-1.5 border-b border-slate-800 bg-slate-950 px-2 py-1.5 sm:gap-2 sm:px-3">
         <Link
           to="/"
@@ -1636,6 +1694,19 @@ const IdeWorkspace = ({
               Ctrl/Cmd P
             </kbd>
           </button>
+
+          {fullscreenSupported && (
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              aria-pressed={fullscreen}
+              aria-label={fullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+              title={fullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen'}
+              className="rounded-lg border border-slate-800 p-1.5 text-slate-400 hover:border-slate-600 hover:text-white"
+            >
+              {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+          )}
 
           <button
             type="button"

@@ -90,17 +90,23 @@ const IdePage = () => {
               </li>
               <li>
                 Import a ZIP, a folder, loose text files, a JSON export or the old browser
-                workspace. Export the current project as JSON or ZIP whenever you want a
-                copy on your computer.
+                workspace, or clone a public GitHub, GitLab, Bitbucket or Codeberg repository
+                by URL. Export the current project as JSON or ZIP whenever you want a copy on
+                your computer.
               </li>
               <li>
-                Guests can keep 12 projects in this browser. Signing in saves up to 40
-                projects to your account and carries existing browser projects across, so
-                the same folders open on another device.
+                Guests can keep 12 projects in this browser. A free account holds up to 5
+                projects and 1 GB of storage, and carries browser projects across, so the same
+                folders open on another device. The count drops to 3, then 2, once the projects
+                get large so one big project cannot crowd out the rest.
               </li>
               <li>
                 Autosave runs while you type. The save badge in the header shows whether the
                 current project is saved locally, syncing or waiting to retry.
+              </li>
+              <li>
+                Use the fullscreen button in the header to give the editor the whole screen;
+                Escape leaves fullscreen.
               </li>
             </ul>
 

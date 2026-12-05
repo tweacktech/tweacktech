@@ -6,6 +6,18 @@ import schema from '../lib/schema';
 
 const releases = [
   {
+    version: '2026.12.5',
+    date: '5 December 2026',
+    title: 'Clone Git repositories, storage limits and fullscreen in the IDE',
+    items: [
+      'Clone a public repository from GitHub, GitLab, Bitbucket or Codeberg by URL. The archive is fetched on the server, restricted to an allow-list of hosts with a size and time limit, then opened with the existing ZIP importer.',
+      'A signed-in account holds up to 5 projects and 1 GB of storage. Above half the quota the project count drops to 3, and above three quarters to 2, so one very large project cannot fill the account. Usage is shown in the project menu.',
+      'The IDE header now has a fullscreen toggle. Escape, F11 or the same button returns to the page, and the control only appears where the browser supports element fullscreen.',
+      'The syntax overlay now renders every character, including punctuation and whitespace, so the coloured text lines up exactly with the editor for every supported language.',
+      'Importing is one dialog: ZIP, folder, loose files, JSON export, old browser workspace or a Git clone URL.',
+    ],
+  },
+  {
     version: '2026.12.4',
     date: '4 December 2026',
     title: 'Project workspaces, folders and cloud save in the IDE',
@@ -14,7 +26,7 @@ const releases = [
       'New projects can start from a linked HTML/CSS/JavaScript website, a multi-file Python project, a CommonJS JavaScript app, TypeScript, SQL practice or a single runnable file.',
       'HTML previews inline linked local stylesheets and scripts, Python runners load sibling modules, and JavaScript projects resolve require() across the project tree.',
       'Projects can be imported from a ZIP, a folder, loose text files, a JSON export or the older browser workspace, and exported as JSON or ZIP.',
-      'Signed-in learners keep up to 40 projects in their account and can carry browser projects across after signing in. Guests keep up to 12 projects in this browser.',
+      'Signed-in learners keep up to 5 projects and 1 GB of storage and can carry browser projects across after signing in. Guests keep up to 12 projects in this browser.',
       'Autosave now reports a clear save state, retries failed cloud saves and flushes pending edits when the tab is hidden.',
     ],
   },
