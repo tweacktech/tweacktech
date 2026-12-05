@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { parseRepoUrl } from './ide-git.service';
+import { IdeGitService, parseRepoUrl } from './ide-git.service';
 
 describe('ide git URL parsing', () => {
   it('builds a GitHub archive URL', () => {
@@ -42,5 +42,48 @@ describe('ide git URL parsing', () => {
     );
     expect(() => parseRepoUrl('https://github.com/owner')).toThrow(/owner/);
     expect(() => parseRepoUrl('')).toThrow(/repository URL/);
+  });
+});
+
+describe('IdeGitService', () => {
+  const service = new IdeGitService();
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('streams the archive bytes for a valid repository', async () => {
+    const bytes = new Uint8Array([80, 75, 3, 4]);
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response(bytes, {
+        status: 200,
+        headers: { 'content-type': 'application/zip' },
+      }),
+    ) as unknown as typeof fetch;
+
+    const result = await service.download('https://github.com/owner/repo');
+    expect(result.name).toBe('repo');
+    expect(result.buffer.byteLength).toBe(bytes.byteLength);
+  });
+
+  it('explains a missing repository', async () => {
+    global.fetch = jest.fn().mockResolvedValue(
+      new Response('not found', { status: 404 }),
+    ) as unknown as typeof fetch;
+
+    await expect(
+      service.download('https://github.com/owner/missing'),
+    ).rejects.toThrow(/could not be found/);
+  });
+
+  it('reports an unreachable host', async () => {
+    global.fetch = jest
+      .fn()
+      .mockRejectedValue(new TypeError('fetch failed')) as unknown as typeof fetch;
+
+    await expect(service.download('https://github.com/owner/repo')).rejects.toThrow(
+      /Could not reach/,
+    );
   });
 });
