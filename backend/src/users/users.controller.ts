@@ -78,9 +78,30 @@ export class UsersController {
     return this.usersService.updateProfile(user.sub, body);
   }
 
+  @Get('mentor-performance')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermissions('MANAGE_COURSES')
+  async getMentorPerformance() {
+    return this.usersService.getMentorPerformance();
+  }
+
   @Get(':id')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermissions('MANAGE_USERS')
   async findById(@Param('id') id: string) {
     return this.usersService.findById(id);
+  }
+
+  /**
+   * Staff-only learning record for one student: every enrolment with its
+   * progress, certificates, quiz submissions and scores. Powers the admin
+   * "student activity" drill-down.
+   */
+  @Get(':id/learning-summary')
+  @Roles(Role.SUPERADMIN, Role.ADMIN)
+  @RequirePermissions('MANAGE_USERS')
+  async getLearningSummary(@Param('id') id: string) {
+    return this.usersService.getLearningSummary(id);
   }
 
   @Patch(':id/profile')

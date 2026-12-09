@@ -142,6 +142,136 @@ export class UsersService {
   }
 
   /**
+   * Staff-only learning record for one learner: course progress, quiz
+   * attempts and scores, certificates and payment state. Powers the admin
+   * student drill-down so a manager can review a whole learner story.
+   */
+  async getLearningSummary(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+      },
+    });
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    const enrollments = await this.prisma.enrollment.findMany({
+      where: { userId },
+      include: {
+        course: {
+          select: { id: true, title: true, slug: true, type: true, price: true, isPublished: true },
+        },
+        certificate: true,
+        lessons: { select: { lessonId: true, isCompleted: true, progress: true } },
+      },
+      orderBy: { enrolledAt: 'desc' },
+    });
+
+    const submissions = await this.prisma.assignmentSubmission.findMany({
+      where: { userId },
+      orderBy: { submittedAt: 'desc' },
+      take: 50,
+      include: {
+        assignment: {
+          select: {
+            id: true,
+            title: true,
+            type: true,
+            maxScore: true,
+            module: { select: { title: true } },
+          },
+        },
+      },
+    });
+
+    const payments = await this.prisma.payment.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        courseId: true,
+        amount: true,
+        currency: true,
+        status: true,
+        paymentMethod: true,
+        createdAt: true,
+        reviewedAt: true,
+      },
+    });
+
+    const certificates = await this.prisma.certificate.findMany({
+      where: { userId },
+      orderBy: { issuedAt: 'desc' },
+      include: { course: { select: { title: true, slug: true } } },
+    });
+
+    return {
+      user,
+      enrollments,
+      submissions,
+      payments,
+      certificates,
+    };
+  }
+
+  /**
+   * Mentor performance roll-up for the last 30 days: how many courses an
+   * instructor teaches, how many submissions they graded and the average
+   * score they produced. Feeds the mentor performance view.
+   */
+  async getMentorPerformance() {
+    const since = new Date();
+    since.setDate(since.getDate() - 30);
+
+    const instructors = await this.prisma.user.findMany({
+      where: { role: { in: [Role.STAFF, Role.ADMIN] } },
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        hourlyRate: true,
+        availability: true,
+        createdAt: true,
+      },
+    });
+
+    const results: any[] = [];
+    for (const instructor of instructors) {
+      const courses = await this.prisma.course.findMany({
+        where: { instructorId: instructor.id },
+        select: { id: true, title: true, isPublished: true },
+      });
+      const submissions = await this.prisma.assignmentSubmission.findMany({
+        where: { gradedById: instructor.id, gradedAt: { gte: since } },
+        select: { score: true, feedback: true, status: true },
+        take: 100,
+      });
+      const gradedSubmissions = submissions.length;
+      const averageScore = gradedSubmissions
+        ? submissions.reduce((sum, item) => sum + Number(item.score || 0), 0) / gradedSubmissions
+        : 0;
+      results.push({
+        ...instructor,
+        coursesTaught: courses.length,
+        publishedCourses: courses.filter((course) => course.isPublished).length,
+        gradedSubmissions,
+        averageScore: Math.round(averageScore * 100) / 100,
+        averageScorePercent: Math.round(averageScore * 10) / 10,
+      });
+    }
+    return results;
+  }
+
+  /**
    * Full admin edit of another account. Superadmin-only at the controller
    * level; includes identity, role, capabilities and profile photo.
    */

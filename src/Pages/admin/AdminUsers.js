@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { normalizeImageUrl } from '../../lib/image';
 import {
+  Activity,
   Camera,
   Check,
   Copy,
   KeyRound,
   Loader2,
-  Pencil,
   Mail,
+  Pencil,
   Search,
   Shield,
   ShieldCheck,
@@ -80,6 +81,10 @@ const AdminUsers = () => {
   const [editSaving, setEditSaving] = useState(false);
   const [editError, setEditError] = useState('');
   const [editNotice, setEditNotice] = useState('');
+  const [learningOpen, setLearningOpen] = useState(false);
+  const [learningUser, setLearningUser] = useState(null);
+  const [learning, setLearning] = useState(null);
+  const [learningLoading, setLearningLoading] = useState(false);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const editAvatarRef = useRef(null);
 
@@ -144,6 +149,22 @@ const AdminUsers = () => {
     setEditError('');
     setEditNotice('');
     setEditOpen(true);
+  };
+
+  const openLearning = async (target) => {
+    setLearningUser(target);
+    setLearning(null);
+    setLearningLoading(true);
+    setError('');
+    try {
+      const res = await api.get(`/users/${target.id}/learning-summary`);
+      setLearning(unwrap(res));
+    } catch (err) {
+      setError(getErrorMessage(err, 'Unable to load this learner record.'));
+    } finally {
+      setLearningLoading(false);
+      setLearningOpen(true);
+    }
   };
 
   const uploadEditAvatar = async (event) => {
@@ -460,7 +481,7 @@ const AdminUsers = () => {
                     </td>
                     <td>
                       <div className="flex items-center justify-end gap-2">
-                        {canManageUsers && (
+                        {canManageUsers && u.role !== 'SUPERADMIN' && (
                           <button
                             type="button"
                             onClick={() => openEdit(u)}
@@ -479,6 +500,17 @@ const AdminUsers = () => {
                             title="Manage permissions"
                           >
                             <Shield className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                        {canManageUsers && (
+                          <button
+                            type="button"
+                            onClick={() => openLearning(u)}
+                            className="btn-secondary !px-2.5 !py-1.5"
+                            title="View learner activity"
+                            aria-label={`View activity for ${u.firstName} ${u.lastName}`}
+                          >
+                            <Activity className="h-3.5 w-3.5" />
                           </button>
                         )}
                         {canManageUsers && (
@@ -902,6 +934,138 @@ const AdminUsers = () => {
               </button>
             </div>
           </form>
+        )}
+      </Modal>
+
+      <Modal
+        open={learningOpen}
+        onClose={() => setLearningOpen(false)}
+        title={learningUser ? `Learner — ${learningUser.firstName} ${learningUser.lastName}` : 'Learner'}
+        description="Course progress, quiz attempts, certificates and payments for this learner."
+        wide
+      >
+        {learningLoading ? (
+          <Loading label="Loading learner record…" />
+        ) : learning ? (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <span className="grid h-11 w-11 place-items-center rounded-xl bg-slate-100 text-sm font-bold dark:bg-slate-800">
+                {`${learning.user?.firstName?.[0] || ''}${learning.user?.lastName?.[0] || ''}`}
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                  {learning.user?.firstName} {learning.user?.lastName}
+                </p>
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {learning.user?.email} · {learning.user?.role}
+                </p>
+              </div>
+              <div className="ml-auto flex items-center gap-2">
+                <span className={learning.user?.isActive ? 'badge-success' : 'badge-danger'}>
+                  {learning.user?.isActive ? 'Active' : 'Disabled'}
+                </span>
+                <span className="badge-neutral">Joined {formatDate(learning.user?.createdAt)}</span>
+              </div>
+            </div>
+
+            <section>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Courses & progress</h3>
+              {learning.enrollments?.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                  No course enrollments yet.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {learning.enrollments.map((enrollment) => (
+                    <div
+                      key={enrollment.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {enrollment.course?.title || 'Untitled course'}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {enrollment.course?.type || 'FREE'}
+                          {enrollment.certificate ? ' · Certified' : ''}
+                        </p>
+                      </div>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div className="h-2 w-32 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                          <div
+                            className="h-full bg-red-600"
+                            style={{ width: `${Math.max(0, Math.min(100, Number(enrollment.progress) || 0))}%` }}
+                          />
+                        </div>
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {Math.round(Number(enrollment.progress) || 0)}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Quiz attempts & scores</h3>
+              {learning.submissions?.length === 0 ? (
+                <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+                  No quiz submissions yet.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {learning.submissions.map((submission) => (
+                    <div
+                      key={submission.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-700"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
+                          {submission.assignment?.title || 'Quiz'}
+                          {submission.assignment?.module?.title ? ` · ${submission.assignment.module.title}` : ''}
+                        </p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          Submitted {formatDate(submission.submittedAt)}
+                          {submission.submittedAt ? '' : ''}
+                          {submission.gradedAt ? ` · Graded ${formatDate(submission.gradedAt)}` : ''}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-bold text-slate-900 dark:text-white">
+                          {Number(submission.score ?? 0)}
+                          {submission.assignment ? ` / ${submission.assignment.maxScore}` : ''}
+                        </p>
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                          {submission.status}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section>
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Certificates & payments</h3>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Certificates</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                    {learning.certificates?.length || 0} issued
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700">
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Payments</p>
+                  <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                    {learning.payments?.length || 0} recorded
+                  </p>
+                </div>
+              </div>
+            </section>
+          </div>
+        ) : (
+          <ErrorBox message="Unable to load the learner record." />
         )}
       </Modal>
     </div>

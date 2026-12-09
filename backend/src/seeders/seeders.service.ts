@@ -553,6 +553,387 @@ export class SeedersService {
     this.logger.log('✅ Created modules and lessons');
 
     // ========================================================================
+    // 4b. AI PROMPT ENGINEERING MASTERY — detailed course content
+    // ========================================================================
+    this.logger.log('🤖 Creating AI Prompt Engineering Mastery course...');
+
+    const aiCourse = await this.prisma.course.upsert({
+      where: { slug: 'ai-prompt-engineering' },
+      update: {},
+      create: {
+        title: 'AI Prompt Engineering Mastery',
+        slug: 'ai-prompt-engineering',
+        shortDescription:
+          'Design, test and scale prompts that reliably turn large language models into production tools.',
+        description:
+          'A deep, practical course that takes a learner from prompt basics to advanced techniques: context engineering, structured prompting, chain-of-thought, retrieval-augmented prompting, fine-tuning signals and evaluation. Every module ends with a ten-question quiz and hands-on prompt exercises.',
+        type: CourseType.PAID,
+        price: 84.99,
+        level: 'Intermediate',
+        duration: '8 weeks',
+        thumbnail:
+          'https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=800&auto=format&fit=crop',
+        instructorId: staff2.id,
+        categoryId: createdCategories[2].id,
+        isPublished: true,
+        isFeatured: true,
+        requirements: JSON.stringify([
+          'Basic English literacy for technical communication',
+          'A willingness to write and test many prompts',
+          'Optional: access to an LLM API key for experiments',
+        ]),
+        outcomes: JSON.stringify([
+          'Write clear, specific, single-purpose prompts',
+          'Use structured and contextual prompting patterns',
+          'Apply chain-of-thought and retrieval-augmented prompting',
+          'Evaluate and iterate prompts with measurable metrics',
+          'Design advanced prompt pipelines',
+        ]),
+        targetAudience: 'Developers, product teams, content creators, AI-curious professionals',
+      },
+    });
+
+    const aiModules = [
+      {
+        title: 'Module 1: Foundations of Prompting',
+        lessons: [
+          {
+            title: 'Why prompts matter',
+            type: LessonType.DOC,
+            points: [
+              'Prompts are the primary interface between a human and a model.',
+              'Quality of instruction usually beats model size for task fit.',
+              'Prompts are versioned artefacts, not one-off messages.',
+            ],
+          },
+          {
+            title: 'Anatomy of a good prompt',
+            type: LessonType.DOC,
+            points: [
+              'Role, task, context, constraints, output format.',
+              'Separating what the model should do from how it should sound.',
+              'Using examples as few-shot context.',
+            ],
+          },
+          {
+            title: 'Prompt patterns 101',
+            type: LessonType.DOC,
+            points: [
+              'Zero-shot, few-shot, one-shot prompting.',
+              'Instruction templates and reusable prompt libraries.',
+              'Format constraints: JSON, XML, tables, markdown.',
+            ],
+          },
+          {
+            title: 'Writing your first production prompt',
+            type: LessonType.DOC,
+            points: [
+              'Turn a vague goal into a testable instruction.',
+              'Add acceptance criteria.',
+              'Draft a checklist the model can follow.',
+            ],
+          },
+          {
+            title: 'Prompt hygiene and safety',
+            type: LessonType.DOC,
+            points: [
+              'Handling ambiguity, tone, and edge cases.',
+              'Refusal behaviour and fallback instructions.',
+              'Prompt regression testing basics.',
+            ],
+          },
+        ],
+      },
+      {
+        title: 'Module 2: Context Engineering',
+        lessons: [
+          {
+            title: 'Context windows and token economics',
+            type: LessonType.DOC,
+            points: [
+              'Token budgeting and when to truncate context.',
+              'Retrieval-augmented generation fundamentals.',
+              'Compressing prior conversation without losing facts.',
+            ],
+          },
+          {
+            title: 'RAG for assistants',
+            type: LessonType.DOC,
+            points: [
+              'Chunking strategies for knowledge bases.',
+              'Retrieval quality metrics and hybrid search.',
+              'Grounding answers and citing sources.',
+            ],
+          },
+          {
+            title: 'Few-shot design at scale',
+            type: LessonType.DOC,
+            points: [
+              'Writing examples that cover edge cases.',
+              'Dynamic few-shot selection by task.',
+              'Evaluating example quality.',
+            ],
+          },
+          {
+            title: 'System prompts and persistent state',
+            type: LessonType.DOC,
+            points: [
+              'Layering system, developer and user instructions.',
+              'Session memory patterns.',
+              'Tool-use prompting.',
+            ],
+          },
+          {
+            title: 'Context pitfalls',
+            type: LessonType.DOC,
+            points: [
+              'Lost-in-the-middle effects.',
+              'Over-stuffing context.',
+              'Contradictory instructions from multi-turn history.',
+            ],
+          },
+        ],
+      },
+      {
+        title: 'Module 3: Advanced Reasoning & Control',
+        lessons: [
+          {
+            title: 'Chain-of-thought prompting',
+            type: LessonType.DOC,
+            points: [
+              'When to request reasoning steps.',
+              'Forcing step-by-step plans for logic tasks.',
+              'When to avoid CoT (simple classification).',
+            ],
+          },
+          {
+            title: 'ReAct and tool use',
+            type: LessonType.DOC,
+            points: [
+              'Planning, acting, observing loops.',
+              'Prompts for tool calling and function schemas.',
+              'Stopping conditions.',
+            ],
+          },
+          {
+            title: 'Self-consistency and verification',
+            type: LessonType.DOC,
+            points: [
+              'Multiple samples and majority voting.',
+              'Verifier prompts for fact-checking.',
+              'Confidence calibration.',
+            ],
+          },
+          {
+            title: 'Structured output & function calling',
+            type: LessonType.DOC,
+            points: [
+              'JSON schema-constrained outputs.',
+              'Pydantic-style validation of model responses.',
+              'Error recovery on schema failures.',
+            ],
+          },
+          {
+            title: 'Prompt chains and multi-step workflows',
+            type: LessonType.DOC,
+            points: [
+              'Decomposing a complex task into sub-prompts.',
+              'Orchestration, retries and fallback prompts.',
+              'Cost and latency trade-offs.',
+            ],
+          },
+        ],
+      },
+      {
+        title: 'Module 4: Evaluation & Production',
+        lessons: [
+          {
+            title: 'Defining good and bad outputs',
+            type: LessonType.DOC,
+            points: [
+              'Golden sets, regression suites.',
+              'Human eval guidelines.',
+              'Automated classifiers for prompt quality.',
+            ],
+          },
+          {
+            title: 'Iteration workflow',
+            type: LessonType.DOC,
+            points: [
+              'Prompt versioning and A/B tests.',
+              'Measuring success with user feedback.',
+              'Rolling back to previous prompts.',
+            ],
+          },
+          {
+            title: 'Cost, latency and safety in production',
+            type: LessonType.DOC,
+            points: [
+              'Budgeting tokens per request.',
+              'Caching and prompt compression.',
+              'Guardrails and output filtering.',
+            ],
+          },
+          {
+            title: 'Monitoring prompts in the wild',
+            type: LessonType.DOC,
+            points: [
+              'Logging prompts and responses.',
+              'Anomaly detection on drift.',
+              'Feedback loops back into prompts.',
+            ],
+          },
+          {
+            title: 'Capstone: shipping a prompt product',
+            type: LessonType.DOC,
+            points: [
+              'End-to-end design of a production assistant.',
+              'Portfolio deliverable: prompt library + evals.',
+            ],
+          },
+        ],
+      },
+    ];
+
+    const aiModuleRecords: any[] = [];
+    for (const mod of aiModules) {
+      const existingModule = await this.prisma.module.findFirst({
+        where: { courseId: aiCourse.id, title: mod.title },
+      });
+      const moduleRecord = existingModule
+        ? existingModule
+        : await this.prisma.module.create({
+            data: { title: mod.title, description: `AI Prompt Engineering — ${mod.title}`, order: aiModules.indexOf(mod) + 1, courseId: aiCourse.id },
+          });
+      aiModuleRecords.push(moduleRecord);
+
+      const existingLessons = await this.prisma.lesson.count({ where: { moduleId: moduleRecord.id } });
+      if (existingLessons > 0) continue;
+
+      for (let l = 0; l < mod.lessons.length; l += 1) {
+        const lessonDef = mod.lessons[l];
+        await this.prisma.lesson.create({
+          data: {
+            title: lessonDef.title,
+            description: `${lessonDef.title} — ${aiCourse.title}`,
+            readingContent: `<h1>${lessonDef.title}</h1><p>This lesson is part of Module: ${mod.title} in ${aiCourse.title}.</p><h2>Key ideas</h2><ul>${lessonDef.points.map((p) => `<li>${p}</li>`).join('')}</ul><h2>Summary</h2><p>Master the foundations of ${lessonDef.title.toLowerCase()} before moving to the next lesson.</p>`,
+            type: lessonDef.type,
+            order: l + 1,
+            isFree: l === 0,
+            isPublished: true,
+            moduleId: moduleRecord.id,
+            duration: 20,
+          },
+        });
+      }
+    }
+
+    // Module quizzes: ten auto-graded questions each.
+    const aiQuizSpecs: Array<{ moduleIndex: number; moduleTitle: string; questions: Array<{ prompt: string; options: Array<{ text: string; isCorrect: boolean }> }> }> = [
+      {
+        moduleIndex: 0,
+        moduleTitle: aiModules[0].title,
+        questions: [
+          { prompt: 'What is the primary interface between a human and an LLM?', options: [{ text: 'The prompt', isCorrect: true }, { text: 'The API key', isCorrect: false }, { text: 'The GPU', isCorrect: false }, { text: 'The tokenizer', isCorrect: false }] },
+          { prompt: 'Why do instruction quality and model size both affect task fit?', options: [{ text: 'Better instructions widen what small models can do', isCorrect: true }, { text: 'Model size replaces instruction quality', isCorrect: false }, { text: 'Size only affects speed', isCorrect: false }, { text: 'They are unrelated', isCorrect: false }] },
+          { prompt: 'Which pattern is a form of few-shot prompting?', options: [{ text: 'Providing one or more examples', isCorrect: true }, { text: 'Using a higher temperature', isCorrect: false }, { text: 'Increasing context length blindly', isCorrect: false }, { text: 'Writing shorter questions', isCorrect: false }] },
+          { prompt: 'What does an acceptance criterion in a prompt do?', options: [{ text: 'Defines when the task should count as done', isCorrect: true }, { text: 'Replaces the need for testing', isCorrect: false }, { text: 'Encrypts the prompt', isCorrect: false }, { text: 'Speeds up inference', isCorrect: false }] },
+          { prompt: 'Which instruction improves output reliability the most?', options: [{ text: 'Explicit constraints and format', isCorrect: true }, { text: 'Longer prose', isCorrect: false }, { text: 'Higher temperature', isCorrect: false }, { text: 'Fewer examples', isCorrect: false }] },
+          { prompt: 'Prompt regression testing means…', options: [{ text: 'Retesting prompts when behaviour changes', isCorrect: true }, { text: 'Deleting old prompts', isCorrect: false }, { text: 'Rewriting the model', isCorrect: false }, { text: 'Lowering temperature permanently', isCorrect: false }] },
+          { prompt: 'Where should fallback instructions live in a prompt?', options: [{ text: 'After the primary instruction', isCorrect: true }, { text: 'In the model weights', isCorrect: false }, { text: 'In the user password', isCorrect: false }, { text: 'In the temperature setting', isCorrect: false }] },
+          { prompt: 'A prompt is best versioned as…', options: [{ text: 'Code — prompts are software', isCorrect: true }, { text: 'A blog post', isCorrect: false }, { text: 'A photo', isCorrect: false }, { text: 'A tweet', isCorrect: false }] },
+          { prompt: 'Which failure mode does prompt hygiene target?', options: [{ text: 'Ambiguous or contradictory instructions', isCorrect: true }, { text: 'Slow network', isCorrect: false }, { text: 'Dark mode', isCorrect: false }, { text: 'Font choice', isCorrect: false }] },
+          { prompt: 'What should a checklist-style prompt include?', options: [{ text: 'Ordered steps and a finish condition', isCorrect: true }, { text: 'Emoji decorations only', isCorrect: false }, { text: 'No constraints', isCorrect: false }, { text: 'Random trivia', isCorrect: false }] },
+        ],
+      },
+      {
+        moduleIndex: 1,
+        moduleTitle: aiModules[1].title,
+        questions: [
+          { prompt: 'What does RAG stand for?', options: [{ text: 'Retrieval-Augmented Generation', isCorrect: true }, { text: 'Random Access Grammar', isCorrect: false }, { text: 'Runtime API Gateway', isCorrect: false }, { text: 'Recursive AutoGeneration', isCorrect: false }] },
+          { prompt: 'Token budgeting in a context window means…', options: [{ text: 'Allocating tokens to system, examples and content', isCorrect: true }, { text: 'Spending tokens on the model size', isCorrect: false }, { text: 'Ignoring token limits', isCorrect: false }, { text: 'Paying for tokens per letter', isCorrect: false }] },
+          { prompt: 'For which task is retrieval quality most critical?', options: [{ text: 'Answers grounded in private knowledge', isCorrect: true }, { text: 'Poetry generation', isCorrect: false }, { text: 'Font rendering', isCorrect: false }, { text: 'Image resizing', isCorrect: false }] },
+          { prompt: 'What does grounding an answer prevent?', options: [{ text: 'Unverified hallucinated facts', isCorrect: true }, { text: 'Longer answers', isCorrect: false }, { text: 'Fancy formatting', isCorrect: false }, { text: 'Higher temperature', isCorrect: false }] },
+          { prompt: 'Which chunking strategy helps factual recall best?', options: [{ text: 'Small, overlapping, semantically typed chunks', isCorrect: true }, { text: 'One giant text blob', isCorrect: false }, { text: 'Random byte splits', isCorrect: false }, { text: 'Character counts of 100k', isCorrect: false }] },
+          { prompt: 'Tool-use prompting augments the model with…', options: [{ text: 'External tools via planned actions', isCorrect: true }, { text: 'More RAM', isCorrect: false }, { text: 'New fonts', isCorrect: false }, { text: 'Longer prompts only', isCorrect: false }] },
+          { prompt: 'System prompts should primarily…', options: [{ text: 'Set behaviour for every request', isCorrect: true }, { text: 'Replace user prompts', isCorrect: false }, { text: 'Store user secrets', isCorrect: false }, { text: 'Play music', isCorrect: false }] },
+          { prompt: 'Lost-in-the-middle refers to…', options: [{ text: 'Mid-context attention dropping', isCorrect: true }, { text: 'Lost internet packets', isCorrect: false }, { text: 'Lost prompts', isCorrect: false }, { text: 'Lost passwords', isCorrect: false }] },
+          { prompt: 'Compressing prior conversation should…', options: [{ text: 'Keep key facts, drop redundancy', isCorrect: true }, { text: 'Delete all history', isCorrect: false }, { text: 'Add emojis', isCorrect: false }, { text: 'Increase temperature', isCorrect: false }] },
+          { prompt: 'Which is a valid multi-turn memory pattern?', options: [{ text: 'Summarise and carry summary forward', isCorrect: true }, { text: 'Forget everything after one turn', isCorrect: false }, { text: 'Repeat the raw transcript forever', isCorrect: false }, { text: 'Swap languages each turn', isCorrect: false }] },
+        ],
+      },
+      {
+        moduleIndex: 2,
+        moduleTitle: aiModules[2].title,
+        questions: [
+          { prompt: 'When should chain-of-thought prompting be used?', options: [{ text: 'For multi-step reasoning tasks', isCorrect: true }, { text: 'For all tasks', isCorrect: false }, { text: 'For image generation', isCorrect: false }, { text: 'Never', isCorrect: false }] },
+          { prompt: 'ReAct combines…', options: [{ text: 'Reasoning, acting and observing', isCorrect: true }, { text: 'Reading and writing files only', isCorrect: false }, { text: 'Training and inference', isCorrect: false }, { text: 'Tokens and models', isCorrect: false }] },
+          { prompt: 'Self-consistency improves answers by…', options: [{ text: 'Running multiple samples and voting', isCorrect: true }, { text: 'Using a bigger context', isCorrect: false }, { text: 'Lowering temperature', isCorrect: false }, { text: 'Adding more words', isCorrect: false }] },
+          { prompt: 'Structured output mainly prevents…', options: [{ text: 'Parsing failures in model answers', isCorrect: true }, { text: 'Long answers', isCorrect: false }, { text: 'Slow answers', isCorrect: false }, { text: 'Costs', isCorrect: false }] },
+          { prompt: 'Tool calling requires a model that…', options: [{ text: 'Supports function calling', isCorrect: true }, { text: 'Has the largest context', isCorrect: false }, { text: 'Is multilingual', isCorrect: false }, { text: 'Is open source', isCorrect: false }] },
+          { prompt: 'Prompt chaining decomposes work by…', options: [{ text: 'Splitting into sub-tasks', isCorrect: true }, { text: 'Making one very long prompt', isCorrect: false }, { text: 'Using images only', isCorrect: false }, { text: 'Disabling reasoning', isCorrect: false }] },
+          { prompt: 'A verifier prompt is used to…', options: [{ text: 'Check a candidate answer before accepting', isCorrect: true }, { text: 'Write poetry', isCorrect: false }, { text: 'Change the model', isCorrect: false }, { text: 'Lower quality', isCorrect: false }] },
+          { prompt: 'Which is a benefit of structured output?', options: [{ text: 'Machine-readable downstream consumption', isCorrect: true }, { text: 'Better writing', isCorrect: false }, { text: 'Faster inference always', isCorrect: false }, { text: 'Fewer tokens', isCorrect: false }] },
+          { prompt: 'Prompt templates for chains should…', options: [{ text: 'Be parameterised by sub-task', isCorrect: true }, { text: 'Be static forever', isCorrect: false }, { text: 'Be handwritten in prose', isCorrect: false }, { text: 'Be images', isCorrect: false }] },
+          { prompt: 'Fallbacks in prompt chains mean…', options: [{ text: 'Alternative prompts if a step fails', isCorrect: true }, { text: 'Ignoring failures', isCorrect: false }, { text: 'Disabling tools', isCorrect: false }, { text: 'Raising temperature', isCorrect: false }] },
+        ],
+      },
+      {
+        moduleIndex: 3,
+        moduleTitle: aiModules[3].title,
+        questions: [
+          { prompt: 'What is a golden set for prompt evaluation?', options: [{ text: 'A curated set of expected inputs and outputs', isCorrect: true }, { text: 'A photo of a golden gate', isCorrect: false }, { text: 'A golden key', isCorrect: false }, { text: 'A font', isCorrect: false }] },
+          { prompt: 'Prompt versioning enables…', options: [{ text: 'Safe A/B testing and rollback', isCorrect: true }, { text: 'Faster typing', isCorrect: false }, { text: 'Bigger contexts', isCorrect: false }, { text: 'No evaluation', isCorrect: false }] },
+          { prompt: 'Human eval guidelines should…', options: [{ text: 'Define quality rubrics before collection', isCorrect: true }, { text: 'Be emojis', isCorrect: false }, { text: 'Be random', isCorrect: false }, { text: 'Ignore quality', isCorrect: false }] },
+          { prompt: 'Anomaly detection on prompts helps find…', options: [{ text: 'Drift or degradation over time', isCorrect: true }, { text: 'Better handwriting', isCorrect: false }, { text: 'Better coffee', isCorrect: false }, { text: 'Better roads', isCorrect: false }] },
+          { prompt: 'Feedback loops improve prompts by…', options: [{ text: 'Using real user corrections', isCorrect: true }, { text: 'Ignoring users', isCorrect: false }, { text: 'Spamming', isCorrect: false }, { text: 'Deleting data', isCorrect: false }] },
+          { prompt: 'Prompt budgets mainly control…', options: [{ text: 'Cost and latency per request', isCorrect: true }, { text: 'Only font size', isCorrect: false }, { text: 'Only colour', isCorrect: false }, { text: 'Only speed of typing', isCorrect: false }] },
+          { prompt: 'Guardrails in production prompts filter…', options: [{ text: 'Unsafe or off-topic outputs', isCorrect: true }, { text: 'Colours', isCorrect: false }, { text: 'Images', isCorrect: false }, { text: 'Fonts', isCorrect: false }] },
+          { prompt: 'Prompt monitoring should log…', options: [{ text: 'Inputs and outputs for review', isCorrect: true }, { text: 'Nothing', isCorrect: false }, { text: 'Only prompts in the dark', isCorrect: false }, { text: 'Only user names', isCorrect: false }] },
+          { prompt: 'The capstone assistant needs…', options: [{ text: 'Prompt library plus evals', isCorrect: true }, { text: 'A single paragraph', isCorrect: false }, { text: 'A doodle', isCorrect: false }, { text: 'A photo', isCorrect: false }] },
+          { prompt: 'Which metric most often predicts real-world prompt quality?', options: [{ text: 'User satisfaction / task success', isCorrect: true }, { text: 'Model benchmark score alone', isCorrect: false }, { text: 'Prompt length', isCorrect: false }, { text: 'Temperature', isCorrect: false }] },
+        ],
+      },
+    ];
+
+    for (const quiz of aiQuizSpecs) {
+      const moduleRecord = aiModuleRecords[quiz.moduleIndex];
+      if (!moduleRecord) continue;
+      const existingQuiz = await this.prisma.assignment.findFirst({
+        where: { courseId: aiCourse.id, moduleId: moduleRecord.id, type: 'QUIZ' },
+      });
+      if (existingQuiz) continue;
+      const assignment = await this.prisma.assignment.create({
+        data: {
+          courseId: aiCourse.id,
+          moduleId: moduleRecord.id,
+          createdById: staff2.id,
+          title: `${aiModules[quiz.moduleIndex].title} Quiz`,
+          description: 'Auto-graded module quiz on AI prompting foundations.',
+          type: 'QUIZ',
+          maxScore: 10,
+          passScore: 8,
+          autoGrade: true,
+          isPublished: true,
+          dueAt: new Date(Date.now() + (quiz.moduleIndex + 1) * 7 * 24 * 60 * 60 * 1000),
+          questions: {
+            create: quiz.questions.map((q, idx) => ({
+              prompt: q.prompt,
+              type: 'SINGLE_CHOICE',
+              points: 1,
+              order: idx + 1,
+              explanation: `Concept check for ${quiz.moduleTitle}.`,
+              options: { create: q.options.map((o, oIdx) => ({ text: o.text, isCorrect: o.isCorrect, order: oIdx + 1 })) },
+            })),
+          },
+        },
+      });
+      void assignment;
+    }
+
+    this.logger.log('✅ Created AI Prompt Engineering Mastery course, modules, lessons and quizzes');
+
+    // ========================================================================
     // 5. ENROLLMENTS
     // ========================================================================
     this.logger.log('📝 Creating enrollments...');
@@ -996,6 +1377,36 @@ export class SeedersService {
         authorId: staff1.id,
         categoryId: createdCategories[2].id,
         tags: 'Data Science,Python,Machine Learning',
+      },
+      {
+        title: 'How We Built a Browser-Based Code IDE',
+        slug: 'how-we-built-browser-code-ide',
+        excerpt:
+          'Inside the engineering of our in-browser IDE: local-first editing, sandbox runtimes and file-tree persistence.',
+        content:
+          '<h2>Browser-native editing</h2><p>We render a full code editor in the browser with syntax highlighting for every language we support, plus tabs, quick open, autosave and deep project links.</p><h2>Safe execution</h2><p>Student projects never run on our servers. They execute in sandboxed runtimes with hard resource limits.</p><h2>Persistence</h2><p>Projects live in the browser for guests and in the database for signed-in learners, with autosave and cross-device sync.</p>',
+        featuredImage:
+          'https://images.unsplash.com/photo-1555066931-4365d14bab8c?q=80&w=800&auto=format&fit=crop',
+        isPublished: true,
+        isFeatured: true,
+        authorId: staff1.id,
+        categoryId: createdCategories[3].id,
+        tags: 'Engineering,IDE,Coding Education',
+      },
+      {
+        title: 'Prompt Engineering in Production: Lessons from the Trenches',
+        slug: 'prompt-engineering-in-production',
+        excerpt:
+          'How we taught a team of engineers to design, test and scale LLM prompts like production software.',
+        content:
+          '<h2>Prompts are code</h2><p>Treat prompts as versioned artefacts with tests, reviews and rollback plans.</p><h2>Evaluation first</h2><p>Build golden sets before you optimise a single prompt.</p><h2>Iterate safely</h2><p>Use structured outputs, tool use and verifier prompts before you ship.</p>',
+        featuredImage:
+          'https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=800&auto=format&fit=crop',
+        isPublished: true,
+        isFeatured: false,
+        authorId: staff2.id,
+        categoryId: createdCategories[1].id,
+        tags: 'AI,Prompt Engineering,LLM',
       },
       {
         title: 'Career Tips: Getting Your First Developer Job',

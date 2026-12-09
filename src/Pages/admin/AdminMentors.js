@@ -52,6 +52,8 @@ const AdminMentors = () => {
   const [notice, setNotice] = useState('');
   const [uploading, setUploading] = useState(false);
 
+  const [performance, setPerformance] = useState([]);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -62,6 +64,12 @@ const AdminMentors = () => {
       setError(getErrorMessage(err, 'Unable to load mentor profiles.'));
     } finally {
       setLoading(false);
+    }
+    try {
+      const perf = await api.get('/users/mentor-performance');
+      setPerformance(Array.isArray(unwrap(perf)) ? unwrap(perf) : []);
+    } catch {
+      setPerformance([]);
     }
   }, [api]);
 
@@ -214,7 +222,9 @@ const AdminMentors = () => {
         />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((mentor) => (
+          {filtered.map((mentor) => {
+            const perf = performance.find((item) => item.id === mentor.userId);
+            return (
             <div key={mentor.userId} className="card overflow-hidden">
               <div className="h-20 bg-gradient-to-r from-slate-900 to-red-800" />
               <div className="px-4 pb-4">
@@ -255,6 +265,26 @@ const AdminMentors = () => {
                   </span>
                 </div>
 
+                <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                    Performance · last 30 days
+                  </p>
+                  {perf ? (
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
+                        <p className="text-lg font-extrabold text-slate-900 dark:text-white">{perf.gradedSubmissions || 0}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">Quizzes graded</p>
+                      </div>
+                      <div className="rounded-lg bg-white p-2 dark:bg-slate-900">
+                        <p className="text-lg font-extrabold text-slate-900 dark:text-white">{perf.averageScorePercent ?? 0}</p>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400">Average score given</p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">No performance data yet.</p>
+                  )}
+                </div>
+
                 <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                   <button type="button" onClick={() => openEdit(mentor)} className="btn-secondary !py-1.5 text-xs">
                     <Pencil className="h-3.5 w-3.5" /> Edit profile
@@ -275,7 +305,8 @@ const AdminMentors = () => {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
