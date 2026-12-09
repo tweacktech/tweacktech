@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../common/services/prisma.service';
+import { AI_LESSON_DETAILS, buildAiLessonContent } from './ai-lesson-content';
 import * as bcrypt from 'bcryptjs';
 import {
   Role,
@@ -807,24 +808,40 @@ export class SeedersService {
           });
       aiModuleRecords.push(moduleRecord);
 
-      const existingLessons = await this.prisma.lesson.count({ where: { moduleId: moduleRecord.id } });
-      if (existingLessons > 0) continue;
-
       for (let l = 0; l < mod.lessons.length; l += 1) {
         const lessonDef = mod.lessons[l];
-        await this.prisma.lesson.create({
-          data: {
-            title: lessonDef.title,
-            description: `${lessonDef.title} — ${aiCourse.title}`,
-            readingContent: `<h1>${lessonDef.title}</h1><p>This lesson is part of Module: ${mod.title} in ${aiCourse.title}.</p><h2>Key ideas</h2><ul>${lessonDef.points.map((p) => `<li>${p}</li>`).join('')}</ul><h2>Summary</h2><p>Master the foundations of ${lessonDef.title.toLowerCase()} before moving to the next lesson.</p>`,
-            type: lessonDef.type,
-            order: l + 1,
-            isFree: l === 0,
-            isPublished: true,
-            moduleId: moduleRecord.id,
-            duration: 20,
-          },
+        const detail = AI_LESSON_DETAILS[lessonDef.title];
+        const readingContent = detail
+          ? buildAiLessonContent(lessonDef.title, detail)
+          : `<h1>${lessonDef.title}</h1><p>This lesson is part of Module: ${mod.title} in ${aiCourse.title}.</p><h2>Key ideas</h2><ul>${lessonDef.points.map((p) => `<li>${p}</li>`).join('')}</ul><h2>Summary</h2><p>Master the foundations of ${lessonDef.title.toLowerCase()} before moving to the next lesson.</p>`;
+        const existingLesson = await this.prisma.lesson.findFirst({
+          where: { moduleId: moduleRecord.id, title: lessonDef.title },
+          select: { id: true },
         });
+        const lessonData = {
+          title: lessonDef.title,
+          description: `${lessonDef.title} — ${aiCourse.title}`,
+          readingContent,
+          type: lessonDef.type,
+          order: l + 1,
+          isFree: l === 0,
+          isPublished: true,
+          duration: 20,
+        };
+        if (existingLesson) {
+          await this.prisma.lesson.update({
+            where: { id: existingLesson.id },
+            data: {
+              description: lessonData.description,
+              readingContent: lessonData.readingContent,
+              duration: lessonData.duration,
+            },
+          });
+        } else {
+          await this.prisma.lesson.create({
+            data: { ...lessonData, moduleId: moduleRecord.id },
+          });
+        }
       }
     }
 
@@ -1399,7 +1416,7 @@ export class SeedersService {
         excerpt:
           'How we taught a team of engineers to design, test and scale LLM prompts like production software.',
         content:
-          '<h2>Prompts are versioned software</h2><p>We treat every prompt as an artefact: versioned in git, reviewed in pull requests, covered by automated tests and reversible through rollbacks. Moving from one-off prompt writing to prompt engineering made iteration safe.</p><h2>Evaluation before optimisation</h2><p>We built golden sets of expected inputs and outputs before tuning a single parameter. Without a baseline, prompt optimisation is guesswork. Measure, then improve.</p><h2>Structured output and tool use</h2><p>Production prompts moved to JSON schema-constrained outputs with tool calling. Structured contracts turned open-ended text generation into deterministic pipelines that downstream code can rely on.</p><h2>Iterate with real feedback</h2><p>We instrumented real user interactions, captured corrections and fed them back into prompt updates. Fast, evidence-driven iteration beats big-bang rewrites every time.</p><h2>Key takeaways</h2><ul><li>Treat prompts as versioned code with tests and rollbacks</li><li>Build golden sets before optimising a single prompt</li><li>Use structured outputs and tool use for production reliability</li></ul>',
+          '<h2>Why prompts became versioned software</h2><p>We started treating prompts like code: versioned in git, reviewed in pull requests, covered by automated tests and reversible through rollbacks. Moving from one-off prompt writing to prompt engineering made iteration safe. Teams that kept prompts in version control shipped changes weekly instead of rediscovering lessons the hard way.</p><p>The habit change was the foundation. Once prompts lived in version control, quality could be reviewed, tested and rolled back like any other artefact, which turned prompt quality from a lucky accident into a repeatable process. Versioned prompts made iteration a normal engineering workflow rather than a fire drill, and that shift alone changed how the team planned its roadmap for prompt features.</p><h2>Evaluation before optimisation</h2><p>We built golden sets of expected inputs and outputs before tuning a single parameter. Without a baseline, prompt optimisation is guesswork. Measure, then improve.</p><p>Every prompt change ships with a regression suite so bad edits roll back automatically before users ever see them. With a baseline and a safety net, shipping twice became as safe as shipping once, and optimisation stopped being guesswork. Evaluation gave the team a number to beat and a net to catch regressions before they reached real users.</p><h2>Structured output and tool use</h2><p>Production prompts moved to JSON schema-constrained outputs with tool calling. Structured contracts turned open-ended text generation into deterministic pipelines that downstream code can rely on. Unstructured text produced brittle integrations; schemas turned prompts into engineering artefacts.</p><p>Agents added planning, acting and observing loops on top of that foundation, which is what let us build assistants that actually use tools instead of merely generating text. Structured outputs are what made tool use reliable, and tool use is what made agents genuinely useful rather than superficially chatty. This combination is what moved us from demos to production assistants.</p><h2>Testing prompts like features</h2><p>We wrote assertions for prompts the same way we test code: expected outputs, edge cases, refusals and tool sequences. Regression tests caught prompt drift before it reached production traffic.</p><p>Testing turned prompt quality into something you can regression-test, not just hope about. That single shift changed how much risk the team was willing to ship with, and it paid off every single sprint after it, catching regressions that hand-written checks never would have.</p><h2>Collecting feedback at scale</h2><p>We instrumented real user interactions, captured corrections and fed them back into prompt updates. Fast, evidence-driven iteration beats big-bang rewrites every time.</p><p>Feedback loops turned prompt quality into a product metric rather than a feeling, and that is what let us ship weekly with confidence. Every correction became a future test case that strengthened the regression suite.</p><h2>Governance for multi-author teams</h2><p>As more engineers owned prompts, we added ownership boundaries, prompt registries and review checklists. Clear ownership prevented prompt sprawl and made audits possible across teams.</p><p>Staging environments let authors preview prompt behaviour safely before touching production. Governance scaled what used to be a single notebook, and it is what kept quality high as the team grew beyond one owner per prompt.</p><h2>From prototype to production</h2><p>The last mile was operational: logging, evaluation dashboards and cost budgets. Prompts without observability are theatre. We closed the loop between production usage, human review and the next prompt commit, and that loop is what made the whole system trustworthy.</p><h2>What changed in our process</h2><p>The biggest change was cultural rather than technical. Engineers stopped asking what a prompt should say and started asking how it would be tested, measured and rolled back. Prompt reviews became as routine as code reviews, and regressions became rare instead of expected. That framing is what turned LLM features from experiments into products we could support.</p><p>We also learned to keep prompts small and single-purpose. Long, clever prompts were hard to debug, while focused prompts with clear contracts were easier to test, reuse and improve over time.</p><h2>Advice for teams starting out</h2><p>Start with one prompt, a golden set and a rollback plan. Do not build a prompt platform before you have a prompt problem worth solving. Add structure when the team grows, not before, and keep the feedback loop from production usage to the next commit as short as possible. The tooling should serve the workflow, not the other way around.</p><p>Most importantly, treat prompt quality as a shared responsibility. When everyone owns the measuring and the reviewing, prompt engineering stops being a specialist activity and becomes part of how the whole team ships software.</p><h2>Key takeaways</h2><ul><li>Treat prompts as versioned code with tests and rollbacks</li><li>Build golden sets before optimising a single prompt</li><li>Use structured outputs and tool use for production reliability</li><li>Measure before you optimise, and test before you ship</li></ul>',
         featuredImage:
           'https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=800&auto=format&fit=crop',
         isPublished: true,
