@@ -370,6 +370,43 @@ const AdminUsers = () => {
       <ErrorBox message={error} />
 
       <div className="card p-4">
+        <h2 className="text-sm font-bold text-slate-900 dark:text-white">Standard roles &amp; permissions</h2>
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          Superadmins hold every capability. Promoting someone to Admin grants the standard management suite
+          (courses, students, blog, jobs, support, payments, talent, certificates, grading, settings and user
+          management); staff are granted course + grading capabilities by default; students are learners only.
+        </p>
+        <div className="mt-3 overflow-x-auto">
+          <table className="table-shell min-w-[560px]">
+            <thead>
+              <tr>
+                <th>Role</th>
+                <th>Capabilities</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td className="font-semibold">Superadmin</td>
+                <td className="text-xs">Full access to every section, including user, role and permission management.</td>
+              </tr>
+              <tr>
+                <td className="font-semibold">Admin</td>
+                <td className="text-xs">Standard management suite across courses, students, blog, jobs, support, payments, talent, certificates, grading, settings and users.</td>
+              </tr>
+              <tr>
+                <td className="font-semibold">Staff</td>
+                <td className="text-xs">Course authoring and assignment grading by default.</td>
+              </tr>
+              <tr>
+                <td className="font-semibold">Student</td>
+                <td className="text-xs">Learning only — no management capabilities.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="card p-4">
         <div className="flex flex-col gap-3 sm:flex-row">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -431,9 +468,14 @@ const AdminUsers = () => {
                           </span>
                         )}
                         <div>
-                          <p className="font-semibold text-slate-900 dark:text-white">
+                          <button
+                            type="button"
+                            onClick={() => openLearning(u)}
+                            className="text-left font-semibold text-slate-900 underline-offset-2 hover:underline dark:text-white"
+                            aria-label={`View details for ${u.firstName} ${u.lastName}`}
+                          >
                             {u.firstName} {u.lastName}
-                          </p>
+                          </button>
                           <p className="text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
                         </div>
                       </div>
@@ -513,7 +555,7 @@ const AdminUsers = () => {
                             <Activity className="h-3.5 w-3.5" />
                           </button>
                         )}
-                        {canManageUsers && (
+                        {canManageUsers && (isSuperAdmin || (u.role !== 'SUPERADMIN' && u.role !== 'ADMIN')) && (
                           <button
                             type="button"
                             onClick={() => resetPassword(u)}
