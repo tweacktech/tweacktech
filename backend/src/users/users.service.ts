@@ -285,9 +285,10 @@ export class UsersService {
     const isSuperAdmin = actor?.role === Role.SUPERADMIN;
     const actorPermissions: string[] = Array.isArray(actor?.permissions) ? actor.permissions : [];
 
-    // Admins must not edit superadmins or mint new ones.
-    if (!isSuperAdmin && existing.role === Role.SUPERADMIN) {
-      throw new ForbiddenException('Superadmin accounts can only be edited by a superadmin');
+    // Admins must not edit privileged accounts (superadmins or admins) or
+    // mint new ones.
+    if (!isSuperAdmin && (existing.role === Role.SUPERADMIN || existing.role === Role.ADMIN)) {
+      throw new ForbiddenException('Only a superadmin can edit privileged accounts');
     }
 
     const email = typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
@@ -543,6 +544,9 @@ export class UsersService {
     }
     if (user.role === Role.SUPERADMIN && actor.role !== Role.SUPERADMIN) {
       throw new ForbiddenException('Only a superadmin can disable a superadmin');
+    }
+    if (user.role === Role.ADMIN && actor.role !== Role.SUPERADMIN) {
+      throw new ForbiddenException('Only a superadmin can disable an admin');
     }
 
     const nextActive = !user.isActive;

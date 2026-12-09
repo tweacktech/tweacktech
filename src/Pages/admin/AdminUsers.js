@@ -346,6 +346,16 @@ const AdminUsers = () => {
     ? ALL_PERMISSIONS
     : ALL_PERMISSIONS.filter(([value]) => user?.permissions?.includes(value));
 
+  // Visibility rules: only a superadmin sees everything (including other
+  // privileged accounts); admins see staff + students but never superadmins or
+  // other admins; staff see learners only.
+  const visibleUsers = (() => {
+    const base = role ? users.filter((u) => u.role === role) : users;
+    if (isSuperAdmin) return base;
+    if (user?.role === 'STAFF') return base.filter((u) => u.role === 'STUDENT');
+    return base.filter((u) => u.role !== 'SUPERADMIN' && u.role !== 'ADMIN');
+  })();
+
   return (
     <div className="space-y-6 fade-in">
       <PageHeader
@@ -369,6 +379,7 @@ const AdminUsers = () => {
 
       <ErrorBox message={error} />
 
+      {isSuperAdmin && (
       <div className="card p-4">
         <h2 className="text-sm font-bold text-slate-900 dark:text-white">Standard roles &amp; permissions</h2>
         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -405,6 +416,7 @@ const AdminUsers = () => {
           </table>
         </div>
       </div>
+      )}
 
       <div className="card p-4">
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -439,7 +451,7 @@ const AdminUsers = () => {
 
       {loading ? (
         <Loading label="Loading users…" />
-      ) : users.length === 0 ? (
+      ) : visibleUsers.length === 0 ? (
         <EmptyState icon={UserCog} title="No users found" description="Try a different search or role filter." />
       ) : (
         <div className="card overflow-hidden">
@@ -456,7 +468,7 @@ const AdminUsers = () => {
                 </tr>
               </thead>
               <tbody>
-                {users.map((u) => (
+                {visibleUsers.map((u) => (
                   <tr key={u.id}>
                     <td>
                       <div className="flex items-center gap-3">
@@ -523,7 +535,7 @@ const AdminUsers = () => {
                     </td>
                     <td>
                       <div className="flex items-center justify-end gap-2">
-                        {canManageUsers && u.role !== 'SUPERADMIN' && (
+                        {canManageUsers && (isSuperAdmin || (u.role !== 'SUPERADMIN' && u.role !== 'ADMIN')) && (
                           <button
                             type="button"
                             onClick={() => openEdit(u)}
