@@ -1384,7 +1384,7 @@ export class SeedersService {
         excerpt:
           'Inside the engineering of our in-browser IDE: local-first editing, sandbox runtimes and file-tree persistence.',
         content:
-          '<h2>Browser-native editing</h2><p>We render a full code editor in the browser with syntax highlighting for every language we support, plus tabs, quick open, autosave and deep project links.</p><h2>Safe execution</h2><p>Student projects never run on our servers. They execute in sandboxed runtimes with hard resource limits.</p><h2>Persistence</h2><p>Projects live in the browser for guests and in the database for signed-in learners, with autosave and cross-device sync.</p>',
+          '<h2>Browser-native editing</h2><p>We render a full code editor in the browser with syntax highlighting for every supported language, plus tabs, quick open, autosave and deep project links that hand work to real hosted workspaces.</p><h2>Safe execution</h2><p>Student projects never run on our servers. They execute in sandboxed runtimes with hard resource limits, so a curious learner cannot take the platform down.</p><h2>Persistence</h2><p>Projects live in the browser for guests and in the database for signed-in learners, with autosave and cross-device sync.</p><h2>What we learned</h2><p>The hard problems were never the editor itself — they were sandboxing, file-tree sync and keyboard fidelity at 60fps. All three became first-class features.</p><h2>Key takeaways</h2><ul><li>Browser editors are viable when sandboxing and persistence are solved</li><li>Deep links to real workspaces beat proprietary runtimes</li><li>Autosave and cross-device sync are table stakes for learners</li></ul>',
         featuredImage:
           'https://images.unsplash.com/photo-1555066931-4365d14bab8c?q=80&w=800&auto=format&fit=crop',
         isPublished: true,
@@ -1399,7 +1399,7 @@ export class SeedersService {
         excerpt:
           'How we taught a team of engineers to design, test and scale LLM prompts like production software.',
         content:
-          '<h2>Prompts are code</h2><p>Treat prompts as versioned artefacts with tests, reviews and rollback plans.</p><h2>Evaluation first</h2><p>Build golden sets before you optimise a single prompt.</p><h2>Iterate safely</h2><p>Use structured outputs, tool use and verifier prompts before you ship.</p>',
+          '<h2>Prompts are versioned software</h2><p>We treat every prompt as an artefact: versioned in git, reviewed in pull requests, covered by automated tests and reversible through rollbacks. Moving from one-off prompt writing to prompt engineering made iteration safe.</p><h2>Evaluation before optimisation</h2><p>We built golden sets of expected inputs and outputs before tuning a single parameter. Without a baseline, prompt optimisation is guesswork. Measure, then improve.</p><h2>Structured output and tool use</h2><p>Production prompts moved to JSON schema-constrained outputs with tool calling. Structured contracts turned open-ended text generation into deterministic pipelines that downstream code can rely on.</p><h2>Iterate with real feedback</h2><p>We instrumented real user interactions, captured corrections and fed them back into prompt updates. Fast, evidence-driven iteration beats big-bang rewrites every time.</p><h2>Key takeaways</h2><ul><li>Treat prompts as versioned code with tests and rollbacks</li><li>Build golden sets before optimising a single prompt</li><li>Use structured outputs and tool use for production reliability</li></ul>',
         featuredImage:
           'https://images.unsplash.com/photo-1677442136019-21780ecad995?q=80&w=800&auto=format&fit=crop',
         isPublished: true,
@@ -1427,7 +1427,16 @@ export class SeedersService {
     for (const post of posts) {
       await this.prisma.blogPost.upsert({
         where: { slug: post.slug },
-        update: {},
+        update: {
+          title: post.title,
+          excerpt: post.excerpt,
+          content: post.content,
+          featuredImage: post.featuredImage,
+          isPublished: post.isPublished,
+          isFeatured: post.isFeatured,
+          tags: post.tags,
+          publishedAt: new Date(),
+        },
         create: { ...post, publishedAt: new Date() },
       });
     }
